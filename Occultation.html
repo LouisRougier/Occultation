@@ -1,0 +1,1168 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Occultation</title><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%227%22%20fill%3D%22%231c2c5c%22%2F%3E%3Ccircle%20cx%3D%2216%22%20cy%3D%2216%22%20r%3D%2210%22%20fill%3D%22%23e6bd68%22%2F%3E%3Ccircle%20cx%3D%2218%22%20cy%3D%2214.5%22%20r%3D%228.6%22%20fill%3D%22%23101a3d%22%2F%3E%3C%2Fsvg%3E">
+<style>
+:root{--or:#e6bd68;--ivoire:#f5ead0;--brume:#b9c6dc;--nuit:#0c1826;--braise:#ef7a45;--cw:130px;--ch:195px;--serif:'Palatino Linotype',Palatino,'Book Antiqua',Georgia,serif}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;background:var(--nuit);color:var(--ivoire);font:16px/1.45 var(--serif);user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--or);outline-offset:3px;border-radius:6px}
+canvas{position:fixed;inset:0;width:100%;height:100%}
+#fx{pointer-events:none;z-index:900}
+#plateau{position:fixed;inset:0;touch-action:none}
+.place{position:absolute;border-radius:calc(var(--cw)*.075);color:rgba(230,215,175,.42);display:grid;place-items:center;transition:border-color .2s,background .2s,box-shadow .2s;pointer-events:none}
+.pile,.def{border:1.5px solid rgba(230,215,175,.34);background:rgba(6,13,24,.3)}
+.pile svg{width:46%}
+.case svg{width:62%;opacity:0;transition:opacity .8s}
+.case.vide svg{opacity:.5}
+.cadre{border-radius:18px;border:1.5px solid transparent;background:rgba(6,12,26,.26)}
+.cadre.actif{border-color:rgba(255,216,115,.5);box-shadow:0 0 34px rgba(255,216,115,.16),inset 0 0 26px rgba(255,216,115,.06)}
+.cadre.ferme{border-color:#ffd873}
+.place.appel{box-shadow:0 0 0 2px rgba(255,216,115,.75),0 0 30px rgba(255,216,115,.35)}
+.place.cible,.carte.cible{box-shadow:0 0 0 3px #fff3cf,0 0 28px rgba(255,226,150,.75)}
+.carte{position:absolute;left:0;top:0;width:var(--cw);height:var(--ch);border-radius:calc(var(--cw)*.075);will-change:transform;box-shadow:0 1px 3px rgba(0,0,0,.5);pointer-events:none}
+.carte img{position:absolute;inset:0;width:100%;height:100%;display:block}
+.carte.survol{box-shadow:0 0 0 2.5px var(--or),0 8px 20px rgba(0,0,0,.5)}
+.carte.curseur{box-shadow:0 0 0 3px #fff3cf,0 0 24px rgba(255,226,150,.7)}
+.carte.tenue{box-shadow:0 18px 30px rgba(0,0,0,.5)}
+[data-phase=retourne] .carte.jouable,[data-phase=init] .carte.jouable{animation:appel 1.5s ease-in-out infinite alternate}
+@keyframes appel{from{box-shadow:0 0 0 1px rgba(255,216,115,.25)}to{box-shadow:0 0 0 2.5px rgba(255,216,115,.85),0 0 16px rgba(255,216,115,.3)}}
+.carte.eclipsee{box-shadow:0 0 0 3px var(--l),0 0 46px 10px var(--l);transition:box-shadow .25s}
+.carte.eclipsee img{filter:brightness(.16) saturate(.5);transition:filter .42s}
+.plaque{position:absolute;display:flex;flex-direction:column;align-items:center;text-align:center;line-height:1.2;border-radius:14px;opacity:.86;transition:opacity .25s}
+.plaque img{width:var(--p);height:var(--p);border-radius:50%;margin-bottom:5px;transition:box-shadow .25s}
+.plaque b{font-weight:400;font-size:17px;color:var(--t)}
+.plaque span{font-size:14px;color:var(--brume)}
+.plaque.actif{opacity:1}
+.plaque.actif img{box-shadow:0 0 0 3px var(--t),0 0 26px var(--t)}
+.plaque.ferme b::after{content:' ✦'}
+.total{position:absolute;translate:-50% -50%;z-index:500;padding:.06em .42em .1em;border-radius:.3em;background:rgba(8,13,30,.9);color:var(--t);box-shadow:0 0 0 2px var(--t),0 10px 40px rgba(0,0,0,.6);line-height:1.1;font-variant-numeric:lining-nums;opacity:0;scale:.6;transition:opacity .2s,scale .35s cubic-bezier(.2,1.5,.4,1);pointer-events:none;white-space:nowrap}
+.total.vu{opacity:1;scale:1}
+.total small{font-size:.45em;margin-left:.35em;color:#ff9c86;vertical-align:.4em}
+#consigne{position:fixed;translate:-50% 0;display:flex;align-items:center;justify-content:center;text-align:center;font-size:19px;line-height:1.25;color:var(--ivoire);z-index:700;pointer-events:none;text-wrap:balance;text-shadow:0 1px 8px #000}
+#manche{position:fixed;translate:-50% 0;text-align:center;color:var(--brume);font-size:17px;pointer-events:none;text-shadow:0 1px 8px #000;white-space:nowrap}
+#manche b{font-weight:400;color:#ffd873;margin-left:.7em}
+#manche b:empty{display:none}
+header{position:fixed;inset:0 0 auto;height:64px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:20px;padding:0 22px;z-index:800;pointer-events:none}
+header>*{pointer-events:auto}
+.groupe{display:flex;align-items:center;gap:4px}
+.groupe:last-child{justify-content:flex-end}
+.marque{font-size:20px;letter-spacing:.18em;color:var(--or);margin-right:14px}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:8px 13px;border-radius:9px;white-space:nowrap;transition:background .15s,color .15s,opacity .15s}
+.btn:hover{background:rgba(245,234,208,.13)}
+.btn:active{transform:translateY(1px)}
+.btn[disabled]{opacity:.38;pointer-events:none}
+.btn svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.compteurs{display:flex;gap:26px;text-align:center;font-variant-numeric:tabular-nums lining-nums}
+.compteurs b{display:block;font-size:21px;line-height:1.1;font-weight:400;min-width:44px}
+.compteurs span{font-size:13px;color:var(--brume)}
+#avis{position:fixed;left:50%;bottom:18px;flex-wrap:wrap;justify-content:center;text-align:center;line-height:1.3;text-wrap:balance;translate:-50% 30px;opacity:0;visibility:hidden;z-index:850;background:#f7ecd2;color:#3a2016;padding:11px 18px;border-radius:12px;display:flex;align-items:center;gap:8px 14px;box-shadow:0 14px 40px rgba(0,0,0,.5);transition:.3s;width:max-content;max-width:94vw}
+#avis.vu{translate:-50% 0;opacity:1;visibility:visible}
+#avis .btn{background:#4a1a26;color:#f7ecd2;padding:7px 14px}
+#avis .btn:hover{background:#6b2536}
+#avis .btn.leger{background:none;color:#4a1a26;box-shadow:inset 0 0 0 1px #b98a35}
+#avis .btn.leger:hover{background:#ecd9ac}
+.plein{background:var(--or);color:#2a1609;padding:12px 24px;border-radius:11px;font-size:18px;box-shadow:0 8px 26px rgba(0,0,0,.4)}
+.plein:hover{background:#f4d389}
+.filet{box-shadow:inset 0 0 0 1px rgba(230,189,104,.6);padding:12px 22px;font-size:18px;border-radius:11px}
+#accueil{position:fixed;inset:0;z-index:950;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;transition:opacity .5s,visibility .5s;background:radial-gradient(ellipse at 50% 48%,rgba(8,15,26,.72),rgba(8,15,26,.25) 60%)}
+#accueil.parti{opacity:0;visibility:hidden}
+#accueil h1{font-weight:400;font-size:clamp(44px,7.4vw,104px);letter-spacing:.14em;margin-right:-.14em;line-height:1;color:var(--or);text-shadow:0 4px 40px rgba(0,0,0,.6)}
+#accueil p{font-size:20px;margin:16px 0 38px;max-width:34em;color:var(--ivoire);text-wrap:balance}
+.rangee{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+.rangee+.rangee{margin-top:12px}
+dialog{margin:auto;border:0;padding:0;background:none;color:#3a2016;max-width:none;max-height:none;overflow:visible}
+dialog::backdrop{background:rgba(5,10,18,.62)}
+.feuille{scrollbar-color:#b98a35 transparent;scrollbar-width:thin;width:min(720px,94vw);max-height:90vh;overflow:auto;background:linear-gradient(160deg,#fbf2dc,#efdcb2);border-radius:16px;padding:30px 36px 32px;position:relative;box-shadow:0 30px 80px rgba(0,0,0,.6),inset 0 0 0 2px #b98a35,inset 0 0 0 7px #f7ecd2,inset 0 0 0 8px rgba(185,138,53,.6)}
+dialog[open] .feuille{animation:entre .28s cubic-bezier(.2,.9,.3,1.2)}
+@keyframes entre{from{opacity:0;transform:translateY(24px) scale(.97)}}
+.feuille h2{font-weight:400;font-size:32px;line-height:1.15;margin-bottom:14px;padding-right:40px;text-wrap:balance}
+.feuille h3{font-size:18px;margin:22px 0 10px}
+.feuille p{max-width:68ch;text-wrap:pretty}
+.touches{display:flex;flex-wrap:wrap;gap:8px 20px}
+.touches span{white-space:nowrap}
+@media (prefers-reduced-motion:reduce){dialog[open] .feuille{animation:none}}
+.feuille .btn:hover{background:rgba(90,43,28,.1)}
+.feuille .plein,.feuille .plein:hover{background:#5a1f2b;color:#fbf2dc;box-shadow:none}
+.feuille .plein:hover{background:#7a2c3b}
+.feuille :focus-visible{outline-color:#5a1f2b}
+.fermer{position:absolute;right:18px;top:18px;padding:9px}
+.note{color:#75523a;font-size:15px}
+.pied{display:flex;gap:10px;margin-top:24px;flex-wrap:wrap}
+.choix{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0}
+.option{display:flex;flex-direction:column;justify-content:flex-start;text-align:left;padding:16px 18px;border-radius:11px;box-shadow:inset 0 0 0 1.5px rgba(185,138,53,.65);transition:.15s}
+.option:hover,.option[aria-pressed=true]{background:#fff7e2;box-shadow:inset 0 0 0 2px #a8183c}
+.option b{display:block;font-size:20px;font-weight:700}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums lining-nums}
+td,th{padding:8px 6px;text-align:right;border-bottom:1px solid rgba(185,138,53,.4);font-weight:400}
+th:first-child,td:first-child{text-align:left}
+thead th{font-weight:700}
+.gal{display:grid;grid-template-columns:repeat(6,1fr);gap:12px}
+.gal button{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;text-align:center;font-size:14px;line-height:1.25;padding:6px 4px;border-radius:10px}
+.gal .vign{display:block;width:100%;aspect-ratio:2/3;border-radius:7px;margin-bottom:7px;background-size:cover;box-shadow:0 2px 6px rgba(60,30,10,.4)}
+.gal.ciels{grid-template-columns:repeat(5,1fr)}
+.gal.ciels .vign{aspect-ratio:3/2}
+.gal [aria-pressed=true]{background:#fff7e2;box-shadow:inset 0 0 0 2px #a8183c}
+.gal [disabled]{cursor:default;color:#75523a}
+.gal [disabled] .vign{filter:grayscale(1) brightness(.55) contrast(.8)}
+.mois{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;text-align:center;font-size:14px}
+.mois button{padding:6px 2px 4px;border-radius:9px;position:relative}
+.mois button:hover:not([disabled]){background:#fff7e2}
+.mois button[disabled]{opacity:.38;cursor:default}
+.mois .jour{box-shadow:inset 0 0 0 2px #a8183c}
+.mois .fait{background:#5a1f2b;color:#f6d79a}
+.mois .fait:hover:not([disabled]){background:#7a2c3b}
+.mois svg{display:block;width:28px;margin:0 auto 1px}
+.ligne{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:12px 0;border-bottom:1px solid rgba(185,138,53,.4)}
+.ligne input[type=range]{width:210px;accent-color:#a8183c}
+.ligne input[type=checkbox]{width:22px;height:22px;accent-color:#a8183c}
+.seg{display:flex;border-radius:9px;overflow:hidden;box-shadow:inset 0 0 0 1.5px rgba(185,138,53,.8)}
+.seg button{padding:8px 15px;display:flex;gap:6px;align-items:center}
+.seg svg{width:17px;height:17px}
+.seg [aria-pressed=true]{background:#5a1f2b;color:#fbf2dc}
+kbd{font:inherit;padding:1px 8px;border-radius:5px;background:#fff7e2;box-shadow:inset 0 0 0 1px #b98a35}
+.bilan{display:flex;gap:30px;margin:6px 0 4px;font-variant-numeric:lining-nums tabular-nums}
+.bilan b{display:block;font-size:34px;font-weight:400;line-height:1.1}
+.gain{display:flex;align-items:center;gap:14px;margin-top:16px;padding:10px 14px;background:#fff7e2;border-radius:10px}
+.gain .vign{width:44px;height:58px;border-radius:5px;background-size:cover;background-position:center;flex:none}
+@media (max-width:1320px){header .btn span{display:none}.marque{font-size:18px}.compteurs{gap:16px}}
+.morceaux{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 14px}
+.morceaux button{padding:7px 13px;border-radius:9px;box-shadow:inset 0 0 0 1.5px rgba(185,138,53,.8)}
+.morceaux [aria-pressed=true]{background:#5a1f2b;color:#fbf2dc}
+#embleme{width:clamp(150px,24vh,230px);aspect-ratio:1;margin-bottom:22px}
+#embleme svg{width:100%;height:100%;display:block;overflow:visible}
+#embleme .lune{animation:passe 14s ease-in-out infinite alternate}
+@keyframes passe{from{transform:translate(56px,-17px)}45%,60%{transform:translate(0,0)}to{transform:translate(-56px,17px)}}
+@media (prefers-reduced-motion:reduce){#embleme .lune{animation:none}[data-phase] .carte.jouable{animation:none}}
+.niveaux{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.niveaux .option{padding:11px 14px;font-size:15px;line-height:1.3}
+.niveaux .option b{font-size:18px}
+.figures{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.figures button{display:flex;flex-direction:column;align-items:center;text-align:center;padding:9px 3px 8px;border-radius:11px;font-size:14px;line-height:1.2;color:#75523a}
+.figures img{width:74px;height:74px;border-radius:50%;margin-bottom:6px;opacity:.72;filter:saturate(.6)}
+.figures b{font-weight:400;font-size:15.5px;color:#3a2016}
+.figures button:hover img{opacity:1}
+.figures [aria-pressed=true]{background:#fff7e2;box-shadow:inset 0 0 0 2px #a8183c}
+.figures [aria-pressed=true] img{opacity:1;filter:none}
+.tete{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:20px 0 9px}
+.tete h3{margin:0}
+.compte td,.compte th{padding:9px 8px;font-size:18px}
+.compte .qui{display:flex;align-items:center;gap:12px}
+.compte .qui img,.compte .qui i{width:42px;height:42px;border-radius:50%;flex:none}
+.compte .qui i{background:radial-gradient(circle at 38% 36%,#ffe9a8,#e0a63c);box-shadow:inset 0 0 0 2px #b07f22}
+.compte tr.mene td,.compte tr.mene th{font-weight:700}
+.compte .dbl{color:#a8183c}
+.tuiles{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-top:18px;font-size:14px;line-height:1.25;font-variant-numeric:lining-nums}
+.tuiles b{display:block;font-size:28px;font-weight:400;line-height:1.15}
+.adversaires{display:flex;gap:18px;margin:14px 0}
+.adversaires span{display:flex;align-items:center;gap:9px}
+.adversaires img{width:44px;height:44px;border-radius:50%}
+body:has(#accueil:not(.parti)) :is(#plateau,header,#consigne,#manche){opacity:0;visibility:hidden}
+#plateau,header{transition:opacity .5s}
+</style></head><body>
+<canvas id="ciel" aria-hidden="true"></canvas>
+<main id="plateau" aria-label="Table de jeu"></main>
+<div id="consigne" role="status"></div><div id="manche"></div>
+<canvas id="fx" aria-hidden="true"></canvas>
+<header>
+  <div class="groupe"><span class="marque">OCCULTATION</span>
+    <button class="btn" data-do="nouvelle" title="Nouvelle partie (N)"><svg viewBox="0 0 24 24"><rect x="4" y="6" width="11" height="15" rx="2"/><path d="M8 6V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-4"/></svg><span>Nouvelle partie</span></button>
+    <button class="btn" data-do="jour" title="Défi du jour"><svg viewBox="0 0 24 24"><path d="M20 14.500A8.500 8.500 0 1 1 9.500 4a6.800 6.800 0 0 0 10.500 10.500z"/></svg><span>Défi du jour</span></button></div>
+  <div class="compteurs" id="compteurs"></div>
+  <div class="groupe">
+    <button class="btn" data-do="regles" title="Comment jouer" aria-label="Comment jouer"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.500 9.500a2.500 2.500 0 1 1 3.600 2.300c-.8.400-1.100.9-1.100 1.700M12 16.800v.1"/></svg></button>
+    <button class="btn" data-do="collection" title="Collection" aria-label="Collection"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="12" cy="12" r="4"/></svg></button>
+    <button class="btn" data-do="stats" title="Statistiques" aria-label="Statistiques"><svg viewBox="0 0 24 24"><path d="M5 20v-7M12 20V4M19 20v-11"/></svg></button>
+    <button class="btn" data-do="reglages" title="Réglages" aria-label="Réglages"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button></div>
+</header>
+<div id="avis" role="status"></div>
+<section id="accueil"><div id="embleme" aria-hidden="true"></div><h1>OCCULTATION</h1><p>Douze cartes cachées, des astres à échanger, et trois semblables qui s’alignent pour disparaître. Le plus petit total l’emporte.</p>
+  <div class="rangee" id="reprise"></div>
+  <div class="rangee"><button class="btn plein" data-do="nouvelle">Nouvelle partie</button><button class="btn filet" data-do="jour">Défi du jour</button></div>
+  <div class="rangee"><button class="btn" data-do="regles">Comment jouer</button><button class="btn" data-do="reglages">Réglages</button></div></section>
+<dialog id="dlg"><div class="feuille" id="feuille"></div></dialog>
+<script id="moteur">
+// Règles et adversaires d'Occultation. Aucun accès à l'écran : ce fichier tourne aussi dans Node pour les simulations.
+const Engine = (() => {
+  // 150 cartes : 5 × -2, 10 × -1, 15 × 0, 10 × chaque valeur de 1 à 12
+  const VAL = []; for (let v = -2; v <= 12; v++) for (let i = 0; i < (v === -2 ? 5 : v === 0 ? 15 : 10); i++) VAL.push(v);
+  const TOT = Array(15).fill(10); TOT[0] = 5; TOT[2] = 15;
+  const rng = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  // hasard rangé dans l'état : une partie reprise ou un défi rejoué se déroule à l'identique
+  const hasard = S => { S.h = S.h + 0x6D2B79F5 | 0; let t = Math.imul(S.h ^ S.h >>> 15, 1 | S.h); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const melange = (a, S) => { for (let i = a.length - 1; i > 0; i--) { const j = hasard(S) * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const jourHash = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
+
+  /* ---------- règles ---------- */
+  // Grille : 12 emplacements, colonne = i / 3. c = carte (-1 : emplacement vide), v = visible.
+  function donne(seed, n, premier = -1) {
+    const S = { h: seed | 0, n, pile: null, def: [], g: [], phase: 'init', tour: -1, main: -1, fermeur: -1, reste: 0, premier, tours: 0 };
+    S.pile = melange(VAL.map((_, i) => i), S);
+    for (let j = 0; j < n; j++) S.g.push({ c: S.pile.splice(-12), v: Array(12).fill(0) });
+    S.def.push(S.pile.pop()); return S;
+  }
+  const cachees = (S, j) => { const g = S.g[j]; let n = 0; for (let i = 0; i < 12; i++) if (g.c[i] >= 0 && !g.v[i]) n++; return n; };
+  const visibles = (S, j) => { const g = S.g[j]; let n = 0; for (let i = 0; i < 12; i++) if (g.c[i] >= 0 && g.v[i]) n += VAL[g.c[i]]; return n; };
+  const ouvertes = (S, j) => S.g[j].v.reduce((a, b) => a + b, 0);
+  function revele(S, j, i) { // les deux cartes du départ
+    const g = S.g[j]; if (S.phase !== 'init' || !(g.c[i] >= 0) || g.v[i] || ouvertes(S, j) >= 2) return null; g.v[i] = 1;
+    if (S.g.every((_, k) => ouvertes(S, k) >= 2)) {
+      let p = S.premier; if (p < 0) { const t = S.g.map((_, k) => visibles(S, k)), m = Math.max(...t), q = t.map((x, k) => x === m ? k : -1).filter(k => k >= 0); p = q[hasard(S) * q.length | 0]; } // égalité : tirage au sort
+      S.tour = p; S.phase = 'choix';
+    }
+    return [{ e: 'retourne', j, i, c: g.c[i] }];
+  }
+  function permis(S, a) {
+    const g = S.g[S.tour], ici = a.i >= 0 && g && g.c[a.i] >= 0;
+    if (a.t === 'pioche' || a.t === 'prend') return S.phase === 'choix';
+    if (a.t === 'pose') return (S.phase === 'main' || S.phase === 'prise') && ici;
+    if (a.t === 'jette') return S.phase === 'main';
+    if (a.t === 'retourne') return S.phase === 'retourne' && ici && !g.v[a.i];
+    return false;
+  }
+  function eclipse(S, j, k, ev) {
+    const g = S.g[j], q = [k * 3, k * 3 + 1, k * 3 + 2]; if (q.some(i => g.c[i] < 0 || !g.v[i]) || VAL[g.c[q[0]]] !== VAL[g.c[q[1]]] || VAL[g.c[q[0]]] !== VAL[g.c[q[2]]]) return false;
+    const ids = q.map(i => g.c[i]); q.forEach(i => g.c[i] = -1); S.def.push(...ids); ev.push({ e: 'eclipse', j, col: k, ids }); return true;
+  }
+  function joue(S, a) { // rend la liste des événements à montrer, ou null si le coup est interdit
+    if (!permis(S, a)) return null; const j = S.tour, g = S.g[j], ev = [];
+    if (a.t === 'pioche') {
+      if (!S.pile.length) { const d = S.def.pop(); S.pile = melange(S.def, S); S.def = [d]; ev.push({ e: 'melange' }); }
+      S.main = S.pile.pop(); S.phase = 'main'; ev.push({ e: 'pioche', j, c: S.main }); return ev;
+    }
+    if (a.t === 'prend') { S.main = S.def.pop(); S.phase = 'prise'; ev.push({ e: 'prend', j, c: S.main }); return ev; }
+    if (a.t === 'jette') { S.def.push(S.main); ev.push({ e: 'jette', j, c: S.main }); S.main = -1; S.phase = 'retourne'; return ev; }
+    if (a.t === 'pose') { const o = g.c[a.i], vu = g.v[a.i]; g.c[a.i] = S.main; g.v[a.i] = 1; S.def.push(o); ev.push({ e: 'pose', j, i: a.i, c: S.main, o, vu }); S.main = -1; }
+    else { g.v[a.i] = 1; ev.push({ e: 'retourne', j, i: a.i, c: g.c[a.i] }); }
+    eclipse(S, j, a.i / 3 | 0, ev); S.tours++;
+    if (S.fermeur < 0 && !cachees(S, j)) { S.fermeur = j; S.reste = S.n; ev.push({ e: 'ferme', j }); }
+    if (S.fermeur >= 0 && --S.reste <= 0) S.phase = 'fin'; else { S.tour = (j + 1) % S.n; S.phase = 'choix'; }
+    return ev;
+  }
+  function bilan(S) { // fin de manche : tout se retourne, les dernières colonnes s'éclipsent, on compte
+    if (S.phase !== 'fin') return null; const ev = []; for (let j = 0; j < S.n; j++) { const g = S.g[j]; for (let i = 0; i < 12; i++) if (g.c[i] >= 0 && !g.v[i]) { g.v[i] = 1; ev.push({ e: 'retourne', j, i, c: g.c[i] }); } for (let k = 0; k < 4; k++) eclipse(S, j, k, ev); }
+    const brut = S.g.map((_, j) => visibles(S, j)), f = S.fermeur, double = f >= 0 && brut[f] > 0 && brut.some((b, j) => j !== f && b <= brut[f]);
+    S.phase = 'compte'; return { ev, brut, points: brut.map((b, j) => double && j === f ? 2 * b : b), double, fermeur: f };
+  }
+
+  /* ---------- adversaires ---------- */
+  // Chacun ne voit que ce qui est visible sur la table. Les réglages :
+  // bruit : erreur de jugement ; duo : goût des colonnes ; compte : retient les cartes sorties ; gene : surveille le voisin ;
+  // elan : envie de retourner ; clot : envie de terminer ; prud : crainte du doublement.
+  // Constantes de jugement (sens : voir contexte, colonne et juge). FIN : trouvées par auto-affrontement pour l'Expert.
+  // pm, pc : chance de revoir une valeur ; ta, tb : tours restants ; rt, rm, sb : espoir de remplacer une carte au-dessus de sb ; q2 : cartes seules ;
+  // od, o0, o1, lg : score des autres à la fermeture ; cb : peur de finir derrière ; pe : élan en posant sur une cachée ; cd : seuil du cadeau au voisin.
+  const SENS = { pm: 1.5, pc: .9, ta: 1, tb: 0, rt: .05, rm: .5, sb: 3, q2: .35, od: 2.2, o0: 3, o1: .9, lg: 1.7, cb: 5, pe: .6, cd: 2.5 };
+  const FIN = { pm: 1.5, pc: .95, ta: 1.5, tb: 1.1, rt: .18, rm: .84, sb: 4.4, q2: .34, od: -.4, o0: 3.6, o1: 1.2, lg: 2.1, cb: 5.7, pe: .36, cd: 3.1 };
+  const NIVEAUX = {
+    1: { nom: 'Facile', bruit: 3.4, duo: .25, compte: 0, gene: 0, elan: .5, clot: 0, prud: .3 },
+    2: { nom: 'Normal', bruit: 1.7, duo: .6, compte: 0, gene: 0, elan: .4, clot: .5, prud: .7 },
+    3: { nom: 'Difficile', bruit: 1.35, duo: .83, compte: 1, gene: .4, elan: .8, clot: .7, prud: 1.2, sens: FIN },
+    4: { nom: 'Expert', bruit: 0, duo: .83, compte: 1, gene: .9, elan: .8, clot: .7, prud: 1.2, sens: FIN },
+  };
+  const FIGURES = {
+    ermite: { nom: 'L’Ermite', trait: 'Prudent', texte: 'Garde ses petites cartes et ne termine que sûr de lui.', elan: -1, clot: -1.6, prud: .5, bruit: -.25 },
+    chariot: { nom: 'Le Chariot', trait: 'Pressé', texte: 'Retourne ses cartes à toute allure pour finir le premier.', elan: 1.4, clot: 1.8, prud: -.45, bruit: -.25 },
+    imperatrice: { nom: 'L’Impératrice', trait: 'Collectionneuse', texte: 'Cherche les colonnes, même avec de grosses cartes.', duo: 1.6, bruit: .1 },
+    lune: { nom: 'La Lune', trait: 'Jalouse', texte: 'Rechigne à laisser une bonne carte à qui joue après elle.', gene: 2.5, bruit: -.2 },
+    bateleur: { nom: 'Le Bateleur', trait: 'Joueur', texte: 'Préfère la pioche et ses surprises à la carte visible.', pari: 2.2, bruit: -.1 },
+    empereur: { nom: 'L’Empereur', trait: 'Méthodique', texte: 'Pas de coup d’éclat, peu d’erreurs.', bruit: -.25, duo: -.2 },
+  };
+  function profil(niv, fig) {
+    const N = NIVEAUX[niv], F = FIGURES[fig] || {}, p = { ...N, pari: 0 };
+    for (const k of ['elan', 'clot', 'prud', 'duo', 'gene', 'pari']) p[k] = (p[k] || 0) + (F[k] || 0) * (niv < 3 ? 1 : k === 'duo' ? .15 : .6); // à partir de Difficile, le caractère ne doit pas coûter de force
+    if (niv < 3 && F.gene) p.gene = F.gene * .5; p.bruit = Math.max(0, p.bruit * (1 + (F.bruit || 0))); p.prud = Math.max(0, p.prud); return p;
+  }
+  const X = 99; // carte cachée
+  function contexte(S, j, P) {
+    const H = P.sens || SENS;
+    const n = TOT.slice();
+    if (P.compte) { for (const g of S.g) for (let i = 0; i < 12; i++) if (g.c[i] >= 0 && g.v[i]) n[VAL[g.c[i]] + 2]--; for (const c of S.def) n[VAL[c] + 2]--; if (S.main >= 0) n[VAL[S.main] + 2]--; }
+    let U = 0, m = 0; for (let k = 0; k < 15; k++) { U += n[k]; m += n[k] * (k - 2); } m /= U;
+    let T = 12; for (let k = 0; k < S.n; k++) T = Math.min(T, cachees(S, k) + (k === j ? 1 : 0)); T = S.fermeur >= 0 ? 0 : Math.max(0, H.ta * T + H.tb);
+    const p = n.map(x => 1 - Math.pow(1 - Math.min(H.pc, H.pm * x / U), T)); // chance de revoir cette valeur avant la fin
+    const K = { n, U, m, T, p, H, duo: P.duo, rho: Math.min(H.rm, T * H.rt) };
+    K.eff = v => v > H.sb ? v - K.rho * (v - H.sb) : v; let e = 0; for (let k = 0; k < 15; k++) e += n[k] * K.eff(k - 2); K.mx = e / U; return K;
+  }
+  // Valeur attendue d'une colonne en fin de manche.
+  function colonne(a, b, c, K) {
+    if (a === b && b === c && a !== X) return 0;
+    const s = (a === X ? K.mx : K.eff(a)) + (b === X ? K.mx : K.eff(b)) + (c === X ? K.mx : K.eff(c)); if (s <= 0 || !K.T) return s;
+    const d = a !== X && (a === b || a === c) ? a : b !== X && b === c ? b : X;
+    if (d !== X) return d > 0 ? s - Math.min(1, K.duo * K.p[d + 2]) * s : s;
+    let q = 0; for (const v of [a, b, c]) if (v !== X && v > 0) q = Math.max(q, K.p[v + 2]); return s - Math.min(1, K.duo) * K.H.q2 * q * q * s;
+  }
+  const lit = g => g.c.map((c, i) => c < 0 ? null : g.v[i] ? VAL[c] : X);
+  const cols = (v, K) => [0, 1, 2, 3].map(k => v[k * 3] === null ? 0 : colonne(v[k * 3], v[k * 3 + 1], v[k * 3 + 2], K));
+  const avec = (v, i, x, K) => { const k = (i / 3 | 0) * 3; return colonne(i === k ? x : v[k], i === k + 1 ? x : v[k + 1], i === k + 2 ? x : v[k + 2], K); };
+  const triple = (v, i, x) => { const k = (i / 3 | 0) * 3; for (let q = k; q < k + 3; q++) if (q !== i && v[q] !== x) return false; return true; };
+
+  function juge(S, j, P, K) {
+    const H = K.H, v = lit(S.g[j]), C = cols(v, K), tot = C.reduce((a, b) => a + b, 0), cach = cachees(S, j), sig = S.fermeur < 0, hate = Math.max(0, S.tours / S.n - 16) * .5; // hâte de finir : sans elle, des Experts prudents peuvent se repasser la même carte sans fin
+    // le voisin de gauche profitera de la carte abandonnée
+    const vo = (j + 1) % S.n, W = P.gene && !(S.fermeur === vo) ? lit(S.g[vo]) : null, WC = W && cols(W, K), memo = {};
+    const cadeau = x => { if (!W) return 0; if (x === X) return 0; if (memo[x] !== undefined) return memo[x]; let b = 0; for (let i = 0; i < 12; i++) if (W[i] !== null) b = Math.max(b, WC[i / 3 | 0] - avec(W, i, x, K)); return memo[x] = P.gene * Math.max(0, b - H.cd); };
+    // terminer maintenant : gain d'arrêter les autres, contre risque de voir ses points doublés
+    let autres = null; const ferme = s => {
+      if (!autres) autres = S.g.map((g, k) => k === j ? null : { e: cols(lit(g), K).reduce((a, b) => a + b, 0) - H.od, t: H.o0 + cachees(S, k) * H.o1 });
+      let p = 1; for (const o of autres) if (o) p *= 1 / (1 + Math.exp(-(o.e - s) / o.t * H.lg)); return (s > 0 ? s * (1 - p) * P.prud : 0) + (1 - p) * H.cb * P.prud - p * (2 + P.clot * 2) - hate;
+    };
+    const somme = (i, x) => { let s = 0; if (triple(v, i, x)) { for (let q = 0; q < 12; q++) if (v[q] !== null && (q / 3 | 0) !== (i / 3 | 0)) s += v[q]; return s; } for (let q = 0; q < 12; q++) if (v[q] !== null) s += q === i ? x : v[q]; return s; };
+    const fin = (i, x) => { let r = 0; for (let q = 0; q < 12; q++) if (q !== i && v[q] === X) r++; return sig && !r ? ferme(somme(i, x)) : 0; };
+    const pose = (i, x) => tot - C[i / 3 | 0] + avec(v, i, x, K) + fin(i, x) + (triple(v, i, x) ? cadeau(x) : cadeau(v[i])) - (v[i] === X ? P.elan * H.pe + (sig ? hate : 0) : 0);
+    const flips = () => { const R = []; for (let i = 0; i < 12; i++) if (v[i] === X) { let e = 0; for (let k = 0; k < 15; k++) if (K.n[k]) e += K.n[k] * (avec(v, i, k - 2, K) + (cach === 1 ? fin(i, k - 2) : 0)); R.push([i, tot - C[i / 3 | 0] + e / K.U - (sig ? P.elan + hate : 0)]); } return R; };
+    return { v, pose, flips, cadeau };
+  }
+  // Prochain geste du joueur j. alea : fonction rendant 0..1.
+  function pense(S, P, alea) {
+    const j = S.tour, K = contexte(S, j, P), A = juge(S, j, P, K), flou = () => P.bruit ? P.bruit * (alea() + alea() + alea() - 1.5) * 1.4 : 0;
+    const F = S.phase === 'prise' ? [] : A.flips(), mf = F.reduce((a, f) => Math.min(a, f[1]), 1e9);
+    const places = x => { const R = []; for (let i = 0; i < 12; i++) if (A.v[i] !== null) R.push([i, A.pose(i, x)]); return R; };
+    const mini = (R, f = 0) => { let b = null, m = 1e9; for (const [i, e] of R) { const q = e + (f ? flou() : 0); if (q < m) { m = q; b = i; } } return [b, m]; };
+    if (S.phase === 'retourne') return { t: 'retourne', i: mini(F, 1)[0] };
+    if (S.phase === 'prise') return { t: 'pose', i: mini(places(VAL[S.main]), 1)[0] };
+    if (S.phase === 'main') { const x = VAL[S.main], [i, m] = mini(places(x), 1), f = mf + A.cadeau(x) + flou(); return F.length && f < m ? { t: 'jette' } : { t: 'pose', i }; }
+    const d = VAL[S.def[S.def.length - 1]]; let e = 0;
+    for (let k = 0; k < 15; k++) if (K.n[k]) e += K.n[k] * Math.min(mini(places(k - 2))[1], mf + A.cadeau(k - 2));
+    return mini(places(d))[1] + flou() < e / K.U - (P.pari || 0) ? { t: 'prend' } : { t: 'pioche' };
+  }
+  // Deux cartes de départ : au hasard, dans deux colonnes différentes.
+  function depart(S, alea) { const a = alea() * 12 | 0; let b; do b = alea() * 12 | 0; while ((b / 3 | 0) === (a / 3 | 0)); return [a, b]; }
+
+  return { VAL, TOT, rng, hasard, jourHash, donne, cachees, visibles, ouvertes, revele, permis, joue, bilan, NIVEAUX, FIGURES, SENS, FIN, profil, pense, depart };
+})();
+</script>
+<script>
+'use strict';
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const lis = (k, d) => { try { return { ...d, ...JSON.parse(localStorage.getItem('occultation.' + k) || '{}') }; } catch { return { ...d }; } };
+const ecris = (k, v) => { try { localStorage.setItem('occultation.' + k, JSON.stringify(v)); } catch { } };
+const cfg = lis('cfg', { sons: 70, musique: 45, morceau: 'tapis', muet: null, dos: 'occultation', ciel: 'minuit', niveau: 1, format: 'manche', figs: ['ermite', 'chariot'], vitesse: 1, calme: matchMedia('(prefers-reduced-motion: reduce)').matches });
+const vide = () => ({ mj: 0, mg: 0, pj: 0, pg: 0, serie: 0, meilleure: 0 }); // manches rapides et parties : jouées, gagnées
+const LIGNES = [1, 2, 3, 4, 'j'];
+const stats = (() => { const s = { jours: {}, colonnes: 0, manches: 0, basse: null, fermees: 0, doubles: 0, ...lis('stats', {}) }; for (const k of LIGNES) s[k] = { ...vide(), ...s[k] }; return s; })();
+const jourStr = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+function serieJours() { const d = new Date(); let n = 0; if (!stats.jours[jourStr(d)]?.jj) d.setDate(d.getDate() - 1); while (stats.jours[jourStr(d)]?.jj) { n++; d.setDate(d.getDate() - 1); } return n; }
+const gagnees = r => r.mg + r.pg, jouees = r => r.mj + r.pj, victoires = () => LIGNES.reduce((a, k) => a + gagnees(stats[k]), 0);
+const DOS = {
+  occultation: ['Occultation', '', () => true], astrolabe: ['Astrolabe', '1 victoire', () => victoires() >= 1], constellation: ['Constellation', '15 colonnes éclipsées', () => stats.colonnes >= 15],
+  meteores: ['Météores', '1 défi du jour gagné', () => Object.keys(stats.jours).length >= 1], oeil: ['Œil du ciel', '1 victoire en Difficile ou Expert', () => gagnees(stats[3]) + gagnees(stats[4]) >= 1], galaxie: ['Galaxie', 'Une manche à 5 points ou moins', () => stats.basse !== null && stats.basse <= 5],
+};
+const FONDS = {
+  minuit: ['', () => true], lactee: ['2 victoires', () => victoires() >= 2], polaire: ['5 victoires', () => victoires() >= 5],
+  noir: ['Une partie en 100 points gagnée', () => LIGNES.some(k => stats[k].pg > 0)], sables: ['10 victoires', () => victoires() >= 10],
+};
+const acquis = () => [...Object.keys(DOS).filter(k => DOS[k][2]()).map(k => 'dos:' + k), ...Object.keys(FONDS).filter(k => FONDS[k][1]()).map(k => 'ciel:' + k)];
+if (!DOS[cfg.dos]?.[2]()) cfg.dos = 'occultation'; if (!FONDS[cfg.ciel]?.[1]()) cfg.ciel = 'minuit';
+cfg.figs = cfg.figs.filter(f => Engine.FIGURES[f]).slice(0, 3); if (!cfg.figs.length) cfg.figs = ['ermite', 'chariot'];
+
+// Dessins : tout est du SVG généré. Quinze astres, du trou noir (-2) à la supernova (12).
+const Art = (() => {
+  const NOMS = ['Trou noir', 'Éclipse', 'Nouvelle lune', 'Poussière', 'Météore', 'Comète', 'Lune', 'Vénus', 'Saturne', 'Pléiades', 'Étoile polaire', 'Soleil', 'Géante rouge', 'Galaxie', 'Supernova'];
+  const T = v => (+v).toFixed(2);
+  const rays = (n, r0, r1, w, off = 0) => { let p = ''; for (let i = 0; i < n; i++) { const a = off + i * 2 * Math.PI / n; p += `M${T(Math.cos(a - w) * r0)} ${T(Math.sin(a - w) * r0)}L${T(Math.cos(a) * r1)} ${T(Math.sin(a) * r1)}L${T(Math.cos(a + w) * r0)} ${T(Math.sin(a + w) * r0)}Z`; } return p; };
+  const FONT = `font-family="'Palatino Linotype',Palatino,'Book Antiqua',Georgia,serif"`;
+  // Cinq familles de papier : la valeur se lit de loin, à la couleur comme au chiffre.
+  const FAM = [
+    { a: '#4a3796', b: '#1a1246', line: '#b7a2f0', ink: '#efe6ff', c1: '#0c0726', c2: '#35237a' },  // -2, -1
+    { a: '#1f7d9c', b: '#0d3f63', line: '#9fe3f2', ink: '#e2fbff', c1: '#062338', c2: '#17597c' },  // 0
+    { a: '#e4f1dc', b: '#a7d1ae', line: '#4b8a63', ink: '#175238', c1: '#12463f', c2: '#2d7a66' },  // 1 à 4
+    { a: '#fdf0c4', b: '#eecb6d', line: '#b07f22', ink: '#6d3f06', c1: '#5b2f12', c2: '#a3631d' },  // 5 à 8
+    { a: '#fbd2ae', b: '#e4805f', line: '#a3392f', ink: '#6e0f1f', c1: '#3d0a1c', c2: '#8f1f2f' },  // 9 à 12
+  ];
+  const fam = v => v < 0 ? 0 : v === 0 ? 1 : v < 5 ? 2 : v < 9 ? 3 : 4;
+  const LUEUR = v => ['#b7a2f0', '#8fe6f5', '#8fe0a8', '#ffd873', '#ff8f6b'][fam(v)];
+  const et = (x, y, r, c = '#fff', n = 4, w = .7) => `<path d="${rays(n, r * .22, r, w)}" transform="translate(${T(x)} ${T(y)})" fill="${c}"/>`;
+  const ciel = (n, s, c = '#fff') => { let q = ''; for (let i = 0; i < n; i++) { const a = i * 2.399 + s, r = 41 * Math.sqrt((i + .5) / n); q += `<circle cx="${T(Math.cos(a) * r)}" cy="${T(Math.sin(a) * r)}" r="${T(.45 + (i * 7 + s) % 3 * .3)}" fill="${c}" opacity="${.45 + i % 3 * .25}"/>`; } return q; };
+  // Chaque astre tient dans un disque de rayon 44 centré sur l'origine.
+  const ASTRES = [
+    () => ciel(34, 1, '#d9ccff') + [[40, 13, '#7b5be0'], [36, 10.5, '#b18cff'], [31, 8, '#ffc58a'], [26, 6, '#fff0cf']].map(([a, b, c]) => `<ellipse rx="${a}" ry="${b}" fill="none" stroke="${c}" stroke-width="2.6" transform="rotate(-18)"/>`).join('') + `<circle r="17.5" fill="#fff0cf"/><circle r="16" fill="#05020f"/><path d="M-39 4A40 13 0 0 0 39 4" transform="rotate(-18)" fill="none" stroke="#ffd9a3" stroke-width="3.4"/>`,
+    () => ciel(26, 2, '#d9ccff') + `<path d="${rays(36, 20, 43, .05)}" fill="#f3b765" opacity=".6"/><path d="${rays(12, 20, 35, .12, .1)}" fill="#ffe3ad"/><circle r="22" fill="#ffe9bf"/><circle r="20" cx="1.200" cy="-1" fill="#0b0622"/>` + et(17, -14, 11, '#fff', 4, .6),
+    () => ciel(34, 3, '#c9f5ff') + `<circle r="26" fill="#0a3049"/><circle r="26" fill="none" stroke="#9fe3f2" stroke-width="1.200"/><path d="M0 -26A26 26 0 0 0 0 26A33 33 0 0 1 0 -26Z" fill="#dffaff"/><circle cx="8" cy="-7" r="4" fill="#0e3c58"/><circle cx="12" cy="9" r="6" fill="#0e3c58"/><circle cx="1" cy="13" r="2.500" fill="#0e3c58"/><circle r="34" fill="none" stroke="#9fe3f2" stroke-width=".7" stroke-dasharray="1 4" stroke-linecap="round"/>`,
+    () => { let q = ''; for (let i = 0; i < 130; i++) { const u = (i * .618) % 1, v = (i * .3247 + .1) % 1, w = (i * .7549) % 1, x = -40 + u * 80, y = -x * .45 + (v + w - 1) * 30 * (1 - Math.abs(u - .5)), r = .5 + (i * 13 % 7) * .24; if (Math.hypot(x, y) < 42) q += `<circle cx="${T(x)}" cy="${T(y)}" r="${T(r)}" fill="${['#fff', '#d6f7c9', '#8fe0a8'][i % 3]}" opacity="${.5 + i % 4 * .16}"/>`; } return q + et(-13, 4, 13, '#fff') + et(14, -9, 10, '#e9ffd9') + et(25, -17, 6, '#d6f7c9') + et(-27, 14, 6, '#d6f7c9') + et(6, 12, 6, '#fff'); },
+    () => ciel(18, 4) + [[-10, -30, 34], [2, -22, 40], [14, -12, 34]].map(([dx, dy, l], i) => `<path d="M${-14 + dx * .5} ${12 + dy * .5}L${-14 + dx * .5 + l} ${12 + dy * .5 - l * .8}" stroke="${['#f6d79a', '#ffb45e', '#f6d79a'][i]}" stroke-width="${[2, 5, 2][i]}" stroke-linecap="round"/>`).join('') + `<path d="M-31 9L-24 -5L-9 -8L4 2L6 17L-5 29L-22 29L-32 20Z" fill="#b98a5e"/><path d="M-31 9L-24 -5L-9 -8L-14 6L-20 20L-32 20Z" fill="#e0b98b"/><circle cx="-4" cy="12" r="5" fill="#8a5f3c"/><circle cx="-14" cy="22" r="3" fill="#8a5f3c"/>`,
+    () => ciel(22, 5) + `<path d="M38 -34Q8 -30 -21 2L-5 20Q22 -6 38 -34Z" fill="#7fd8c0"/><path d="M36 -31Q8 -22 -17 7L-9 16Q16 -6 36 -31Z" fill="#dffff0"/><path d="M12 -38Q-14 -22 -24 4L-17 7Q-6 -18 12 -38ZM40 -8Q22 14 -3 23L-5 15Q18 6 40 -8Z" fill="#4fae95"/><circle cx="-14" cy="13" r="13" fill="#fff"/><circle cx="-14" cy="13" r="9" fill="#a9f0d6"/>`,
+    () => ciel(20, 6) + `<circle r="31" fill="#e9f0d8"/><circle r="31" cx="0" fill="none" stroke="#fff" stroke-width="1.500"/>` + [[-10, -12, 7], [11, -6, 9], [-6, 13, 8.500], [14, 15, 4], [-20, 3, 4], [2, -23, 3.500]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#b9cfae"/><path d="M${x - r} ${y}A${r} ${r} 0 0 1 ${x + r * .5} ${y - r * .86}" stroke="#8fae8c" stroke-width="1.300" fill="none"/>`).join('') + `<path d="M0 -31A31 31 0 0 1 0 31A40 40 0 0 0 0 -31Z" fill="#17554a" opacity=".28"/>`,
+    () => ciel(16, 7, '#ffe9b5') + `<circle r="29" fill="#f2c46a"/><clipPath id="v"><circle r="29"/></clipPath><g clip-path="url(#v)" fill="none" stroke-linecap="round"><path d="M-34 -14Q-10 -24 8 -13T36 -16M-34 1Q-14 -8 4 2T36 -1M-34 16Q-8 6 10 17T36 13" stroke="#fff0c4" stroke-width="5.500"/><path d="M-34 -6Q-10 -16 8 -5T36 -8M-34 10Q-12 0 8 10T36 7" stroke="#cf8a2f" stroke-width="3"/></g><circle r="29" fill="none" stroke="#fff3cf" stroke-width="1.400"/><circle r="37" fill="none" stroke="#f2c46a" stroke-width=".8"/>` + et(26, -26, 9),
+    () => ciel(18, 8, '#ffe9b5') + `<g transform="rotate(-20)"><ellipse rx="41" ry="11" fill="none" stroke="#f6d79a" stroke-width="5"/><ellipse rx="33.500" ry="8.500" fill="none" stroke="#c98b3a" stroke-width="2"/><circle r="22" fill="#e9b455"/><path d="M-21 -7Q0 -1 21 -7M-22 1Q0 8 22 1M-19 -13Q0 -8 19 -13" stroke="#b8752a" stroke-width="2.400" fill="none"/><path d="M-43.500 0A41 11 0 0 0 43.500 0L38.500 0A36 8.500 0 0 1 -38.500 0Z" fill="#fbe6b4"/><path d="M-35 0A33.500 8.500 0 0 0 35 0" fill="none" stroke="#c98b3a" stroke-width="1.600"/></g>`,
+    () => { const p = [[-24, 6], [-12, -12], [2, 2], [12, -20], [22, -4], [8, 20], [30, 14]], l = [[0, 1], [1, 2], [2, 4], [1, 3], [3, 4], [2, 5], [4, 6]]; return ciel(18, 9, '#ffe9b5') + l.map(([a, b]) => `<path d="M${p[a]}L${p[b]}" stroke="#f6d79a" stroke-width="1" opacity=".8"/>`).join('') + p.map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="${i % 2 ? 9 : 7}" fill="#ffd36b" opacity=".25"/>` + et(x, y, i % 2 ? 11 : 8.500, i % 2 ? '#fff' : '#ffe6a0')).join(''); },
+    () => ciel(16, 10, '#ffe9b5') + `<path d="${rays(4, 8, 43, .5)}" fill="#fff3cf"/><path d="${rays(4, 8, 29, .5, Math.PI / 4)}" fill="#f0b23f"/><path d="M0 -43L0 0L5.600 -5.600ZM43 0L0 0L5.600 5.600ZM0 43L0 0L-5.600 5.600ZM-43 0L0 0L-5.600 -5.600Z" fill="#e7a02c"/><circle r="36" fill="none" stroke="#f6d79a" stroke-width=".8" stroke-dasharray="2 3"/><circle r="4" fill="#fff"/>`,
+    () => `<path d="${rays(12, 24, 43, .17)}" fill="#ff9a3d"/><path d="${rays(12, 24, 36, .13, Math.PI / 12)}" fill="#ffd36b"/><circle r="25" fill="#ffd36b"/><circle r="25" fill="none" stroke="#c8451b" stroke-width="1.200"/><path d="M-13 -3Q-8.500 -7.500 -4 -3M4 -3Q8.500 -7.500 13 -3M0 -3L-3 6H1.500M-8 11Q0 17 8 11" stroke="#8f2413" stroke-width="1.800" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
+    () => ciel(14, 12, '#ffd0b0') + `<circle r="40" fill="#ff5b3c" opacity=".22"/><circle r="35" fill="#f0452f"/><path d="M-28 -14Q-14 -26 2 -18T27 -15M-33 2Q-16 -9 0 0T33 -3M-29 17Q-12 7 6 16T27 17" stroke="#ff9a5e" stroke-width="5" fill="none" stroke-linecap="round"/><circle cx="-11" cy="8" r="4.500" fill="#a81f22"/><circle cx="14" cy="-9" r="3.200" fill="#a81f22"/><circle cx="9" cy="24" r="2.600" fill="#a81f22"/><path d="M27 -23Q41 -33 39 -17Q36 -8 32 -12" stroke="#ff8a4c" stroke-width="2.600" fill="none" stroke-linecap="round"/>`,
+    () => { let q = ''; for (let a = 0; a < 2; a++) for (let i = 0; i < 62; i++) { const r = 4 + i * .6, t = i * .095 + a * Math.PI, j = Math.sin(i * 2.399) * 1.8; q += `<circle cx="${T(Math.cos(t) * (r + j))}" cy="${T(Math.sin(t) * (r + j) * .8)}" r="${T(3.700 - i * .043)}" fill="${i < 18 ? '#fff0cf' : i < 38 ? '#ffb08a' : '#f0567a'}" opacity="${T(1 - i / 95)}"/>`; } return ciel(20, 13, '#ffd0b0') + `<g transform="rotate(-24)">${q}<ellipse rx="8" ry="6.500" fill="#fff"/></g>`; },
+    () => `<path d="${rays(20, 10, 44, .1)}" fill="#ff7a3c"/><path d="${rays(20, 10, 37, .09, Math.PI / 20)}" fill="#ffd36b"/><path d="${rays(8, 9, 43, .2, .2)}" fill="#fff0cf"/><circle r="29" fill="none" stroke="#ffb08a" stroke-width="1.600" stroke-dasharray="5 3"/><circle r="38" fill="none" stroke="#ff6b5e" stroke-width="1.200" stroke-dasharray="2 4"/><circle r="14" fill="#fff"/><circle r="9" fill="#ffe9a8"/>`,
+  ];
+  const uri = s => 'data:image/svg+xml,' + encodeURIComponent(s);
+  const wrap = q => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 180" width="480" height="720">${q}</svg>`;
+  const num = v => v < 0 ? '−' + -v : '' + v;
+  function face(v) {
+    const P = FAM[fam(v)], n = num(v), clair = v > 0;
+    let q = `<defs><linearGradient id="p" x2=".3" y2="1"><stop stop-color="${P.a}"/><stop offset="1" stop-color="${P.b}"/></linearGradient><radialGradient id="c"><stop stop-color="${P.c2}"/><stop offset="1" stop-color="${P.c1}"/></radialGradient></defs><rect width="120" height="180" rx="9" fill="url(#p)"/>`;
+    q += `<rect x=".9" y=".9" width="118.200" height="178.200" rx="8.300" fill="none" stroke="${P.line}" stroke-width="1.800"/><rect x="4.500" y="4.500" width="111" height="171" rx="5.500" fill="none" stroke="${P.line}" stroke-width=".7" opacity=".75"/>`;
+    q += `<g transform="translate(60 64)"><circle r="50.500" fill="none" stroke="${P.line}" stroke-width="1"/><path d="${rays(32, 47.5, 50.5, .04)}" fill="${P.line}"/><circle r="47" fill="url(#c)" stroke="${P.line}" stroke-width="1.600"/><clipPath id="d"><circle r="46"/></clipPath><g clip-path="url(#d)">${ASTRES[v + 2]()}</g></g>`;
+    q += `<text x="${v < 0 ? 55 : 60}" y="159" ${FONT} font-size="54" font-weight="700" ${n.length > 1 && v > 0 ? 'letter-spacing="-3"' : ''} text-anchor="middle" fill="${P.ink}" style="font-variant-numeric:lining-nums">${n}</text>`;
+    q += `<text x="60" y="170.500" ${FONT} font-size="7.600" font-weight="700" letter-spacing=".8" text-anchor="middle" fill="${P.ink}" opacity="${clair ? .85 : .9}">${NOMS[v + 2].toUpperCase()}</text>`;
+    for (const x of [16, 104]) q += et(x, 138, 6, P.line);
+    return uri(wrap(q));
+  }
+
+  const frame = (bg, ln) => `<rect width="120" height="180" rx="9" fill="${bg}"/><rect x=".9" y=".9" width="118.200" height="178.200" rx="8.300" fill="none" stroke="${ln}" stroke-width="1.800"/><rect x="6" y="6" width="108" height="168" rx="5" fill="none" stroke="${ln}" stroke-width=".8"/>`;
+  const dots = (n, col, k = 1) => { let q = ''; for (let i = 0; i < n; i++) q += `<circle cx="${(i * 47.3 + 13) % 100 + 10}" cy="${(i * 71.7 + 19) % 158 + 11}" r="${(.5 + (i % 4) * .28) * k}" fill="${col}" opacity="${.4 + (i % 3) * .3}"/>`; return q; };
+  const BACKS = {
+    occultation: () => { const c = '#dcb45c'; let q = frame('#1c2c5c', c) + dots(34, '#cfdcff', .8) + `<g transform="translate(60 90)"><circle r="47" fill="none" stroke="${c}" stroke-width="1.200"/><circle r="42" fill="none" stroke="${c}" stroke-width=".6"/>`; for (let i = 0; i < 48; i++) q += `<path d="M42 0H${i % 4 ? 44.5 : 47}" transform="rotate(${i * 7.5})" stroke="${c}" stroke-width=".8"/>`; q += `<path d="${rays(24, 22, 39, .06)}" fill="${c}"/><circle r="24" fill="${c}"/><circle r="21.500" cx="4" cy="-3" fill="#101a3d"/><circle r="21.500" cx="4" cy="-3" fill="none" stroke="#f6e3b0" stroke-width=".7"/></g>`; for (const y of [24, 156]) q += `<path d="M22 ${y}H98" stroke="${c}" stroke-width=".7"/>` + [0, 1, 2, 3, 4].map(i => `<circle cx="${30 + i * 15}" cy="${y}" r="5" fill="#101a3d" stroke="${c}" stroke-width=".9"/><path d="M${30 + i * 15} ${y - 5}A5 5 0 0 ${i > 2 ? 0 : 1} ${30 + i * 15} ${y + 5}A${[5, 2, .1, 2, 5][i]} 5 0 0 ${(i > 2 ? 1 : 0)} ${30 + i * 15} ${y - 5}Z" fill="${c}"/>`).join(''); return q; },
+    astrolabe: () => { const c = '#dcb45c'; let q = frame('#5a1f2b', c) + `<g transform="translate(60 90)" fill="none" stroke="${c}">`; for (const [r, w] of [[46, 1.2], [42, .6], [31, .6], [18, .9]]) q += `<circle r="${r}" stroke-width="${w}"/>`; for (let i = 0; i < 36; i++) q += `<path d="M42 0H${i % 3 ? 44 : 46}" transform="rotate(${i * 10})" stroke-width=".8"/>`; q += `<ellipse rx="42" ry="17" stroke-width=".8" transform="rotate(32)"/><ellipse rx="42" ry="17" stroke-width=".8" transform="rotate(-32)"/><path d="${rays(8, 7, 31, .22)}" fill="${c}" stroke="none"/><circle r="5" fill="${c}"/></g>`; for (const [x, y] of [[20, 22], [100, 22], [20, 158], [100, 158]]) q += `<path d="${rays(8, 2, 9, .35)}" transform="translate(${x} ${y})" fill="${c}"/>`; return q; },
+    constellation: () => { const c = '#cfe0ff', p = [[22, 30], [48, 22], [70, 44], [96, 34], [88, 70], [58, 82], [30, 68], [24, 112], [52, 124], [84, 108], [98, 140], [64, 158], [28, 148]], l = [[0, 1], [1, 2], [2, 3], [2, 5], [4, 5], [5, 6], [5, 8], [7, 8], [8, 9], [9, 10], [8, 11], [11, 12]]; let q = frame('#17464f', '#8fd0cc') + dots(60, '#fff', .7); for (const [a, b] of l) q += `<path d="M${p[a]}L${p[b]}" stroke="${c}" stroke-width=".8"/>`; p.forEach(([x, y], i) => q += `<path d="${rays(4, 1.6, i % 3 ? 5 : 8, .75)}" transform="translate(${x} ${y})" fill="#fff"/>`); return q; },
+    meteores: () => { const c = '#f2b65c'; let q = frame('#3a1a3f', c) + dots(40, '#ffe', .8); for (let i = 0; i < 9; i++) { const x = 22 + (i * 41) % 74, y = 26 + i * 15.5, l = 20 + (i * 13) % 18; q += `<path d="M${x} ${y}L${T(Math.min(112, x + l))} ${T(y - Math.min(112 - x, l) * .7)}" stroke="${c}" stroke-width="${1.2 + i % 3 * .7}" stroke-linecap="round" opacity=".7"/>` + `<path d="${rays(8, 2, 7, .3)}" transform="translate(${x} ${y})" fill="#fff0cf"/>`; } return q; },
+    oeil: () => { const c = '#f2cf7c'; let q = frame('#28406e', c); for (let i = 0; i < 30; i++) q += `<path d="M60 90L${T(60 + Math.cos(i * Math.PI / 15) * 120)} ${T(90 + Math.sin(i * Math.PI / 15) * 120)}" stroke="${c}" stroke-width=".6" opacity=".55" clip-path="url(#k)"/>`; return `<clipPath id="k"><rect x="6" y="6" width="108" height="168" rx="5"/></clipPath>` + q + `<path d="M12 90Q60 42 108 90Q60 138 12 90Z" fill="#f7ecd0" stroke="${c}" stroke-width="2.500"/><circle cx="60" cy="90" r="21" fill="#c8590b"/><path d="${rays(20, 9, 20, .12)}" transform="translate(60 90)" fill="${c}"/><circle cx="60" cy="90" r="9" fill="#151a30"/><circle cx="64" cy="86" r="2.500" fill="#fff"/><path d="M60 24L64 36L60 48L56 36ZM60 132L64 144L60 156L56 144Z" fill="${c}"/>`; },
+    galaxie: () => { let q = frame('#2b1338', '#f29f8e') + dots(40, '#ffe'); for (let a = 0; a < 2; a++) for (let i = 0; i < 90; i++) { const r = 3 + i * .55, t = i * .085 + a * Math.PI, j = Math.sin(i * 2.399) * 1.6; q += `<circle cx="${T(60 + Math.cos(t) * (r + j))}" cy="${T(90 + Math.sin(t) * (r + j) * 1.15)}" r="${T(2.6 - i * .02)}" fill="${i < 25 ? '#ffe9bf' : i < 55 ? '#f29f8e' : '#8f7be0'}" opacity="${T(1 - i / 130)}"/>`; } return q + `<circle cx="60" cy="90" r="6" fill="#fff6dc"/>`; },
+  };
+  const back = id => uri(wrap((BACKS[id] || BACKS.occultation)()));
+
+  // Portraits des adversaires, en médaillon.
+  const POR = {
+    ermite: { bg: ['#2c4384', '#0b1430'], peau: '#dfe4f4', ombre: '#9fadd6', robe: '#4a5fa8', bord: '#1a2658', or: '#e6d9a6', poil: '#f3f1e4' },
+    chariot: { bg: ['#fdf1cd', '#f0b95a'], peau: '#e7a56b', ombre: '#c07a3f', robe: '#c8590b', bord: '#7d2410', or: '#f7d16b', poil: '#5b2410' },
+    imperatrice: { bg: ['#fbe6cb', '#e88f86'], peau: '#f3c9a8', ombre: '#d99478', robe: '#a8183c', bord: '#4e0c26', or: '#f0b45a', poil: '#3a1420' },
+    lune: { bg: ['#2a6f86', '#08182f'], peau: '#cfeaf4', ombre: '#7fb3cf', robe: '#1f7fa6', bord: '#0c3553', or: '#c8f0ff', poil: '#0f3a5c' },
+    bateleur: { bg: ['#d9f0cf', '#6cb48a'], peau: '#f0b978', ombre: '#d08a4b', robe: '#2d7a56', bord: '#123f2c', or: '#ffe08a', poil: '#7a3512' },
+    empereur: { bg: ['#d6c6ff', '#4a3796'], peau: '#c99468', ombre: '#9a6a45', robe: '#5b3aa8', bord: '#24134f', or: '#f2cf7c', poil: '#2a1a1a' },
+  };
+  function portrait(id) {
+    const F = POR[id], o = F.bord; let q = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="300" height="300"><defs><radialGradient id="b" cy=".4"><stop stop-color="${F.bg[0]}"/><stop offset="1" stop-color="${F.bg[1]}"/></radialGradient><clipPath id="r"><circle cx="50" cy="50" r="47"/></clipPath></defs><g clip-path="url(#r)"><rect width="100" height="100" fill="url(#b)"/><g transform="translate(50 46)">`;
+    if (id === 'ermite') q += ciel(26, 2) + `<path d="${rays(4, 4, 15, .6)}" transform="translate(29 -4)" fill="${F.or}"/>`;
+    if (id === 'chariot') q += `<path d="${rays(16, 26, 54, .1)}" fill="${F.robe}" opacity=".7"/><circle r="28" fill="${F.or}"/>`;
+    if (id === 'imperatrice') q += `<circle r="32" fill="none" stroke="${F.or}" stroke-width="1"/>` + Array.from({ length: 12 }, (_, i) => et(Math.cos(i * .5236) * 34, Math.sin(i * .5236) * 34, 5.5, F.or)).join('');
+    if (id === 'lune') q += ciel(30, 5) + `<path d="M12 -34A34 34 0 1 0 33 12A28 28 0 1 1 12 -34Z" fill="${F.or}" opacity=".9"/>`;
+    if (id === 'bateleur') q += [[-34, -14, '#c8590b'], [-22, -32, '#a8183c'], [24, -32, '#2f5fae'], [35, -14, '#c8590b']].map(([x, y, c]) => `<circle cx="${x}" cy="${y}" r="5" fill="${c}"/>`).join('') + `<path d="M-34 -14Q0 -66 35 -14" fill="none" stroke="${o}" stroke-width=".8" stroke-dasharray="2 3"/>`;
+    if (id === 'empereur') q += `<path d="M-60 -6H60M-60 -26H60M-60 14H60M-40 -26V-6M0 -46V-26M40 -26V-6M-20 -6V14M20 -6V14" stroke="${F.or}" stroke-width="1" opacity=".5"/>`;
+    q += '</g>';
+    const long = id === 'imperatrice' || id === 'lune';
+    if (long) q += `<path d="M33 46C27 68 22 78 20 92H80C78 78 73 68 67 46C66 24 34 24 33 46Z" fill="${F.poil}"/>`; else if (id !== 'ermite') q += `<path d="M33 46C31 56 33 62 37 66H63C67 62 69 56 67 46C66 27 34 27 33 46Z" fill="${F.poil}"/>`;
+    // buste
+    q += `<path d="M44 62H56V78H44Z" fill="${F.ombre}"/><path d="M10 104C12 84 30 77 43 74L50 82L57 74C70 77 88 84 90 104Z" fill="${F.robe}" stroke="${o}" stroke-width="1.300"/>`;
+    if (id === 'empereur') q += `<path d="M24 84Q50 104 76 84L79 91Q50 112 21 91Z" fill="${F.or}" stroke="${o}" stroke-width=".8"/>`;
+    if (id === 'chariot') q += `<path d="M28 82L43 75L50 83L57 75L72 82L66 104H34Z" fill="${F.or}" stroke="${o}" stroke-width=".9"/><path d="${rays(8, 3, 9, .3)}" transform="translate(50 93)" fill="${o}"/>`;
+    if (id === 'bateleur') q += `<path d="M30 80L38 90L44 80L50 91L56 80L62 90L70 80L62 73L50 82L38 73Z" fill="${F.or}" stroke="${o}" stroke-width=".8"/>`;
+    if (long) q += `<path d="M35 79Q50 97 65 79" fill="none" stroke="${F.or}" stroke-width="2" stroke-dasharray=".2 3.600" stroke-linecap="round"/><path d="M50 88L53.500 93L50 99L46.500 93Z" fill="${F.or}"/>`;
+    if (id === 'ermite') q += `<path d="M50 14C26 14 24 40 24 58C24 74 30 82 36 86L42 74C32 62 34 32 50 31C66 32 68 62 58 74L64 86C70 82 76 74 76 58C76 40 74 14 50 14Z" fill="${F.robe}" stroke="${o}" stroke-width="1.300"/>`;
+    // tête
+    q += `<path d="M35 45Q35 31 50 31Q65 31 65 45Q65 62 50 71Q35 62 35 45Z" fill="${F.peau}"/><path d="M50 31Q65 31 65 45Q65 62 50 71Q53 63 50 57L52.500 53L50 42Z" fill="${F.ombre}"/>`;
+    const e = '#1d1020', dur = id === 'empereur' || id === 'chariot';
+    q += `<path d="M38.500 47Q42.300 43.500 46.300 47Q42.300 49.800 38.500 47ZM53.700 47Q57.700 43.500 61.500 47Q57.700 49.800 53.700 47Z" fill="#fff"/><circle cx="${id === 'lune' ? 43.8 : 42.5}" cy="46.700" r="1.900" fill="${e}"/><circle cx="${id === 'lune' ? 59.2 : 57.7}" cy="46.700" r="1.900" fill="${e}"/>`;
+    q += `<path d="M38 ${dur ? 41 : 42.5}Q42 ${dur ? 41 : 38.6} 47 ${dur ? 43.4 : 42.6}M53 ${dur ? 43.4 : 42.6}Q58 ${dur ? 41 : 38.6} 62 ${dur ? 41 : 42.5}M49 46Q49.500 52 48 55.500L52 56" fill="none" stroke="${e}" stroke-width="${dur ? 1.7 : 1.1}" stroke-linecap="round"/>`;
+    if (id === 'ermite' || id === 'empereur') q += `<path d="M35 51Q40 60 45 57.500Q50 55.500 55 57.500Q60 60 65 51Q69 70 50 ${id === 'ermite' ? 98 : 84}Q31 70 35 51Z" fill="${F.poil}" stroke="${o}" stroke-width=".7"/><path d="M46 62Q50 64.500 54 62" stroke="${F.ombre}" stroke-width="1.800" fill="none"/><path d="M42 65Q44 74 49 ${id === 'ermite' ? 88 : 79}M58 65Q56 74 51 ${id === 'ermite' ? 88 : 79}" stroke="${id === 'ermite' ? F.ombre : '#6b4a4a'}" stroke-width=".9" fill="none"/>`;
+    else q += `<path d="M45.500 62Q48.500 59.800 50 61Q51.500 59.800 54.500 62Q50 ${id === 'bateleur' ? 68 : 65.5} 45.500 62Z" fill="${id === 'lune' ? '#5a3a78' : '#a3262e'}"/>`;
+    if (long) q += `<path d="M34 47Q33 29 50 29Q67 29 66 47Q61 36 50 34.500Q39 36 34 47Z" fill="${F.poil}"/>`;
+    // coiffes
+    if (id === 'empereur') q += `<path d="M31 36L26 12L38 23L43 7L50 21L57 7L62 23L74 12L69 36Q50 29 31 36Z" fill="${F.or}" stroke="${o}" stroke-width="1"/><circle cx="26" cy="11" r="2.400" fill="${F.robe}"/><circle cx="43" cy="6.500" r="2.400" fill="${F.robe}"/><circle cx="57" cy="6.500" r="2.400" fill="${F.robe}"/><circle cx="74" cy="11" r="2.400" fill="${F.robe}"/>`;
+    if (id === 'imperatrice') q += `<path d="M33 37Q50 25 67 37L65 29Q58 20 50 9Q42 20 35 29Z" fill="${F.or}" stroke="${o}" stroke-width=".9"/><circle cx="50" cy="24" r="3.400" fill="${F.robe}"/>`;
+    if (id === 'lune') q += `<path d="M33 38Q50 28 67 38L66 34Q50 24 34 34Z" fill="${F.or}"/><path d="M52 10A9 9 0 1 0 59 23A7.500 7.500 0 1 1 52 10Z" fill="${F.or}"/>`;
+    if (id === 'chariot') q += `<path d="M32 40Q32 19 50 18Q68 19 68 40Q50 31 32 40Z" fill="${F.or}" stroke="${o}" stroke-width="1"/><path d="M50 18Q46 4 62 3Q74 4 80 14Q66 9 54 19Z" fill="${F.robe}" stroke="${o}" stroke-width=".8"/><path d="M32 40Q50 31 68 40L67 44Q50 35 33 44Z" fill="${o}"/>`;
+    if (id === 'bateleur') q += `<path d="M22 36Q50 20 78 36Q82 24 68 24Q64 9 50 9Q36 9 32 24Q18 24 22 36Z" fill="${F.robe}" stroke="${o}" stroke-width="1"/><path d="M32 25Q50 17 68 25L69 29Q50 21 31 29Z" fill="${F.or}"/>`;
+    if (id === 'ermite') q += `<path d="M78 104L82 62" stroke="${o}" stroke-width="3"/><path d="M75 60H90L87 44H78Z" fill="${F.or}" stroke="${o}" stroke-width="1"/><path d="${rays(6, 1.5, 6, .4)}" transform="translate(82.500 52)" fill="#fff"/>`;
+    return uri(q + `</g><circle cx="50" cy="50" r="47" fill="none" stroke="#e6bd68" stroke-width="3"/></svg>`);
+  }
+  return { face, back, portrait, rays, NOMS, LUEUR, fam, num, BACKS };
+})();
+
+// Le ciel : fond peint une fois, étoiles vivantes, et l'horloge de la manche. Chaque joueur y a son astre ; la lune
+// avance vers le soleil à mesure que les cartes se retournent, et l'éclipse est totale quand quelqu'un termine.
+const CIELS = {
+  minuit: { nom: 'Minuit', haut: '#0a1430', bas: '#1d3f62', neb: ['#2f5fae', '#8a6a36', '#2a7480'] },
+  lactee: { nom: 'Voie lactée', haut: '#130f2b', bas: '#33295f', neb: ['#7d6fd8', '#d39a6a', '#4a5fc0'] },
+  polaire: { nom: 'Nuit polaire', haut: '#071a20', bas: '#17474d', neb: ['#4fc79a', '#6f6bd0', '#2b8aa0'], voile: 1 },
+  noir: { nom: 'Soleil noir', haut: '#150d12', bas: '#512519', neb: ['#d9772e', '#7a2f2a', '#c9923f'] },
+  sables: { nom: 'Sables bleus', haut: '#14233d', bas: '#80573f', neb: ['#c98a4a', '#3f6a8f', '#d0a07a'] },
+};
+const TEINTES = ['#ffd873', '#c3a8ff', '#ff8f7a', '#7fe0ef']; // toi, puis les adversaires
+const Ciel = (() => {
+  const cv = document.getElementById('ciel'), x = cv.getContext('2d');
+  let W, H, D, fond, stars = [], prog = [], vis = [0, 0, 0, 0], ferme = false, actif = -1, lune = 0, tot = 0, file = null, next = 6, flash = 0;
+  function peins(c, w, h, id, seed = 11) {
+    const P = CIELS[id], r = Engine.rng(seed), g = c.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, P.haut); g.addColorStop(1, P.bas); c.fillStyle = g; c.fillRect(0, 0, w, h);
+    c.globalCompositeOperation = 'screen';
+    // la nébuleuse suit une diagonale, comme une voie lactée
+    for (let i = 0; i < 70; i++) {
+      const u = r(), px = w * (u * 1.2 - .1), py = h * (.95 - u * .8 + (r() - .5) * .42), R = Math.min(w, h) * (.08 + r() * .3), q = c.createRadialGradient(px, py, 0, px, py, R);
+      q.addColorStop(0, P.neb[i % 3] + '24'); q.addColorStop(1, P.neb[i % 3] + '00'); c.fillStyle = q; c.fillRect(px - R, py - R, 2 * R, 2 * R);
+    }
+    if (P.voile) for (let k = 0; k < 3; k++) for (let i = 0; i < w; i += Math.max(2, w / 240)) { const y = h * (.18 + k * .12) + Math.sin(i / w * 7 + k * 2) * h * .07, l = h * (.24 + .1 * Math.sin(i / w * 23 + k)); const q = c.createLinearGradient(0, y - l, 0, y); q.addColorStop(0, '#35b98a00'); q.addColorStop(1, k % 2 ? '#2b8aa026' : '#4fd6a02c'); c.fillStyle = q; c.fillRect(i, y - l, Math.max(2, w / 240) + 1, l); }
+    c.globalCompositeOperation = 'source-over';
+    for (let i = 0; i < w * h / 1500; i++) { c.globalAlpha = .15 + r() * .5; c.fillStyle = '#fff'; c.fillRect(r() * w, r() * h, 1, 1); } c.globalAlpha = 1;
+  }
+  function taille() {
+    D = Math.min(devicePixelRatio || 1, 1.5); W = innerWidth; H = innerHeight; cv.width = W * D; cv.height = H * D;
+    fond = document.createElement('canvas'); fond.width = cv.width; fond.height = cv.height; peins(fond.getContext('2d'), cv.width, cv.height, cfg.ciel);
+    const r = Engine.rng(3); stars = Array.from({ length: 130 }, () => ({ x: r() * W, y: r() * H, r: .5 + r() * 1.3, p: r() * 7, v: .5 + r() * 1.6 }));
+  }
+  function dessine(t, dt) {
+    x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(fond, 0, 0); x.setTransform(D, 0, 0, D, 0, 0);
+    const calme = cfg.calme;
+    for (const s of stars) { x.globalAlpha = calme ? .6 : .35 + .6 * Math.abs(Math.sin(t * s.v * .6 + s.p)); x.fillStyle = '#fff8e6'; x.beginPath(); x.arc(s.x, s.y, s.r, 0, 7); x.fill(); }
+    x.globalAlpha = 1;
+    // horloge de la manche
+    tot += ((ferme ? 1 : 0) - tot) * Math.min(1, dt * 1.5);
+    if (tot > .01) { x.globalAlpha = tot * .42; x.fillStyle = '#04060f'; x.fillRect(0, 0, W, H); x.globalAlpha = 1; }
+    const A = M.astre;
+    if (A && prog.length) {
+      const R = A.r, s = R * .25, rot = calme ? 0 : t * .012; x.save(); x.translate(A.x, A.y); x.strokeStyle = '#e6bd68'; x.lineWidth = 1;
+      x.globalAlpha = .32; for (const k of [1, 1.06]) { x.beginPath(); x.arc(0, 0, R * k, 0, 7); x.stroke(); }
+      x.save(); x.rotate(rot); for (let i = 0; i < 72; i++) { x.rotate(Math.PI / 36); x.beginPath(); x.moveTo(R, 0); x.lineTo(R * (i % 6 ? 1.025 : 1.06), 0); x.stroke(); } x.restore();
+      lune += ((ferme ? 1 : Math.max(...prog) * .82) - lune) * Math.min(1, dt * 1.6);
+      const pulse = calme ? 1 : 1 + .03 * Math.sin(t * 2.1), h = x.createRadialGradient(0, 0, s * .8, 0, 0, s * (2.1 + tot * .9) * pulse);
+      h.addColorStop(0, `rgba(255,226,150,${.6 + tot * .35})`); h.addColorStop(1, 'rgba(255,190,90,0)'); x.globalAlpha = 1; x.fillStyle = h; x.beginPath(); x.arc(0, 0, s * 3.1, 0, 7); x.fill();
+      x.save(); x.rotate(-rot * 2); x.fillStyle = tot > .5 ? '#fff3d0' : '#f0b654'; x.globalAlpha = .8; for (let i = 0; i < 24; i++) { x.rotate(Math.PI / 12); const l = s * ((i % 2 ? 1.42 : 1.24) + tot * (i % 3 ? .35 : .8)); x.beginPath(); x.moveTo(s * 1.04, -s * .05); x.lineTo(l, 0); x.lineTo(s * 1.04, s * .05); x.fill(); } x.restore();
+      x.globalAlpha = 1; x.fillStyle = '#ffdf94'; x.beginPath(); x.arc(0, 0, s, 0, 7); x.fill();
+      x.save(); x.beginPath(); x.arc(0, 0, s * 1.02, 0, 7); x.clip(); x.fillStyle = '#0a1024'; x.beginPath(); x.arc((1 - lune) * s * 2.05, -(1 - lune) * s * .5, s * .985, 0, 7); x.fill(); x.restore();
+      prog.forEach((p, i) => {
+        vis[i] += (p - vis[i]) * Math.min(1, dt * 1.8); const r = R * (.48 + i * .14), a = -Math.PI / 2 + vis[i] * 6.283, C = TEINTES[i], on = i === actif;
+        x.globalAlpha = .22; x.strokeStyle = '#f3e6c8'; x.lineWidth = 1; x.beginPath(); x.arc(0, 0, r, 0, 7); x.stroke();
+        x.globalAlpha = on ? .95 : .6; x.strokeStyle = C; x.lineWidth = 2; x.beginPath(); x.arc(0, 0, r, -Math.PI / 2, a); x.stroke();
+        const px = Math.cos(a) * r, py = Math.sin(a) * r, k = R * (on ? .05 : .038) * (on && !calme ? 1 + .12 * Math.sin(t * 4) : 1), g = x.createRadialGradient(px, py, 0, px, py, k * 3.4); g.addColorStop(0, C + 'aa'); g.addColorStop(1, C + '00');
+        x.globalAlpha = on ? 1 : .55; x.fillStyle = g; x.beginPath(); x.arc(px, py, k * 3.4, 0, 7); x.fill(); x.globalAlpha = 1; x.fillStyle = C; x.beginPath(); x.arc(px, py, k, 0, 7); x.fill();
+        x.fillStyle = 'rgba(12,20,40,.4)'; x.beginPath(); x.arc(px, py, k, a - 1.57, a + 1.57); x.fill();
+      });
+      x.restore();
+    }
+    // étoiles filantes
+    if (!calme) {
+      next -= dt; if (next < 0) { next = 7 + Math.random() * 12; file = { x: Math.random() * W * .8 + W * .2, y: Math.random() * H * .35, l: 1 }; }
+      if (file) { file.l -= dt * 1.1; file.x -= dt * 620; file.y += dt * 260; if (file.l <= 0) file = null; else { const g = x.createLinearGradient(file.x, file.y, file.x + 150, file.y - 63); g.addColorStop(0, '#fff'); g.addColorStop(1, '#fff0'); x.globalAlpha = file.l; x.strokeStyle = g; x.lineWidth = 2; x.beginPath(); x.moveTo(file.x, file.y); x.lineTo(file.x + 150, file.y - 63); x.stroke(); x.globalAlpha = 1; } }
+    }
+    if (flash > .01) { x.globalAlpha = flash * .55; x.fillStyle = '#ffe9b8'; x.fillRect(0, 0, W, H); x.globalAlpha = 1; flash *= Math.exp(-dt * 2.4); }
+  }
+  return { taille, dessine, peins, etat: (p, f, a) => { if (p.length !== prog.length) vis = [0, 0, 0, 0]; prog = p; ferme = f; actif = a; }, eclair: () => { if (!cfg.calme) flash = 1; } };
+})();
+
+// Particules au-dessus des cartes.
+const Fx = (() => {
+  const cv = document.getElementById('fx'), x = cv.getContext('2d'); let P = [], O = [], sale = false;
+  const taille = () => { cv.width = innerWidth; cv.height = innerHeight; };
+  const motifs = {}; // une étoile prédessinée par couleur
+  const etoile = c => motifs[c] ||= (() => { const k = document.createElement('canvas'); k.width = k.height = 32; const y = k.getContext('2d'); y.translate(16, 16); y.fillStyle = c; y.beginPath(); for (let i = 0; i < 8; i++) { const r = i % 2 ? 3.4 : 16; y.lineTo(Math.cos(i * .7854) * r, Math.sin(i * .7854) * r); } y.fill(); return k; })();
+  const gerbe = (px, py, col, n = 22, v = 240) => { if (cfg.calme) n = Math.ceil(n / 5); for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, s = v * (.25 + Math.random()); P.push({ x: px, y: py, u: Math.cos(a) * s, v: Math.sin(a) * s - 50, l: 1, d: 1 + Math.random() * 1.1, r: 2 + Math.random() * 5, c: col, t: Math.random() * 3 }); } };
+  const onde = (px, py, col, r = 120) => { if (!cfg.calme) O.push({ x: px, y: py, c: col, r, l: 1 }); };
+  const trainee = (px, py, col) => P.push({ x: px + Math.random() * 8 - 4, y: py + Math.random() * 8 - 4, u: Math.random() * 30 - 15, v: Math.random() * 30 - 5, l: 1, d: 1.6, r: 2 + Math.random() * 3.5, c: col, t: Math.random() * 3 });
+  function dessine(dt) {
+    if (!P.length && !O.length) { if (sale) { x.clearRect(0, 0, cv.width, cv.height); sale = false; } return; }
+    sale = true; x.clearRect(0, 0, cv.width, cv.height);
+    for (const o of O) { o.l -= dt * 2.1; if (o.l <= 0) continue; x.globalAlpha = o.l * .8; x.strokeStyle = o.c; x.lineWidth = 1 + o.l * 4; x.beginPath(); x.arc(o.x, o.y, o.r * (1 - o.l * o.l * .8), 0, 7); x.stroke(); }
+    for (const p of P) {
+      p.l -= dt * p.d; if (p.l <= 0) continue; p.v += 260 * dt; p.u *= 1 - dt * 1.4; p.v *= 1 - dt * 1.4; p.x += p.u * dt; p.y += p.v * dt; p.t += dt * 4;
+      const k = p.r * p.l * 1.5 / 16, a = Math.cos(p.t) * k, b = Math.sin(p.t) * k; x.globalAlpha = Math.min(1, p.l * 1.6); x.setTransform(a, b, -b, a, p.x, p.y); x.drawImage(etoile(p.c), -16, -16);
+    }
+    x.setTransform(1, 0, 0, 1, 0, 0); P = P.filter(p => p.l > 0); O = O.filter(o => o.l > 0); x.globalAlpha = 1;
+  }
+  return { taille, gerbe, onde, trainee, dessine };
+})();
+
+// Musique : cinq pièces écrites pour Occultation, une par ciel, et les cinq de Syzygie en reprise.
+// Boîte à musique, harpe, verre et chœur sont calculés au premier usage : aucun fichier audio.
+// Mesures séparées par « | ». Accord : basse puis voix. Mélodie : note:durée, en temps de la pièce.
+const PIECES = {
+  minuit: { nom: 'Douze portes', bpm: 72, temps: 4, soliste: 'boite', harpe: 'vague', gamme: [64, [0, 3, 5, 7, 10]], gloire: [55, 'B'],
+    A: ['E2 G3 B3 E4|C2 G3 B3 E4|G2 G3 B3 D4|D2 F#3 A3 D4|A2 G3 C4 E4|E2 G3 B3 E4|F#2 A3 C4 E4|B1 F#3 A3 D#4',
+      'B5:1.5 E6:.5 G6:1 F#6:1|E6:3 B5:1|D6:1.5 B5:.5 G5:1 B5:1|A5:3 F#5:1|C6:1.5 E6:.5 A6:1 G6:1|G6:1.5 F#6:.5 E6:2|C6:1 E6:1 A5:1 C6:1|B5:3 r:1'],
+    B: ['C2 G3 C4 E4|D2 A3 D4 F#4|B1 F#3 B3 D4|E2 G3 B3 E4|A2 A3 C4 E4|D2 F#3 A3 C4|G2 G3 B3 D4|B1 F#3 A3 D#4',
+      'G5:1 C6:1 E6:2|D6:1.5 E6:.5 F#6:2|F#6:1 D6:1 B5:2|G5:1 B5:1 E6:2|C6:1.5 B5:.5 A5:1 E6:1|D6:1 C6:1 A5:1 F#5:1|G5:2 B5:1 D6:1|D#6:2 F#6:1 B5:1'] },
+  lactee: { nom: 'La rivière blanche', bpm: 104, vol: .93, temps: 3, soliste: 'celesta', harpe: 'valse', gamme: [63, [0, 2, 4, 7, 9]], gloire: [51, 'A'],
+    A: ['Eb2 G3 Bb3 Eb4|Eb2 G3 Bb3 D4|C2 G3 C4 Eb4|C2 G3 Bb3 Eb4|Ab2 Ab3 C4 Eb4|Ab2 G3 C4 Eb4|Bb1 F3 Bb3 D4|Bb1 Ab3 Bb3 D4|Eb2 G3 Bb3 Eb4|G2 F3 B3 D4|C2 G3 C4 Eb4|Bb1 G3 C4 Eb4|Ab2 Ab3 C4 Eb4|F2 Ab3 C4 F4|Bb1 Ab3 Bb3 D4|Eb2 G3 Bb3 Eb4',
+      'G5:2 Bb5:1|Bb5:1 D6:1 Bb5:1|Eb6:2 D6:1|C6:3|C6:1 Eb6:1 Ab6:1|G6:2 Eb6:1|F6:2 D6:1|Bb5:3|G5:2 Bb5:1|F6:1 D6:1 B5:1|Eb6:2 G6:1|Eb6:1 C6:1 G5:1|Ab5:1 C6:1 Eb6:1|F6:2 C6:1|D6:1 C6:1 Bb5:1|Eb6:3'],
+    B: ['C2 G3 C4 Eb4|G2 G3 Bb3 D4|Ab2 Ab3 C4 Eb4|Eb2 G3 Bb3 Eb4|F2 Ab3 C4 F4|C2 G3 C4 Eb4|Ab2 Ab3 C4 Eb4|Bb1 F3 Bb3 D4',
+      'Eb6:1 G6:1 Eb6:1|D6:2 Bb5:1|C6:1 Eb6:1 C6:1|Bb5:3|Ab5:1 C6:1 F6:1|Eb6:2 C6:1|Ab5:1 Bb5:1 C6:1|D6:3'] },
+  polaire: { nom: 'Veille de glace', bpm: 48, vol: 1.2, temps: 4, soliste: 'verre', harpe: 'goutte', gamme: [60, [0, 2, 4, 7, 9]], gloire: [48, 'B'],
+    A: ['A1 G3 C4 E4|F2 A3 C4 E4|C2 G3 C4 E4|G2 G3 B3 D4|D2 F3 A3 D4|A1 G3 C4 E4|F2 F3 A3 C4|G2 G3 C4 D4',
+      'E6:3 C6:1|A5:3 C6:1|G5:2 E6:2|D6:4|F6:3 E6:1|E6:2 C6:2|A5:2 C6:1 A5:1|G5:3 r:1'],
+    B: ['F2 A3 C4 F4|G2 G3 B3 D4|E2 G3 B3 E4|A1 A3 C4 E4|D2 F3 A3 D4|E2 G3 B3 D4|F2 A3 C4 E4|G2 G3 B3 D4',
+      'C6:2 F6:2|D6:3 B5:1|G6:2 E6:2|C6:4|D6:2 F6:2|E6:3 D6:1|C6:2 A5:2|B5:3 r:1'] },
+  noir: { nom: 'La couronne', bpm: 100, vol: .93, temps: 3, soliste: 'boite', harpe: 'valse', gamme: [62, [0, 2, 4, 7, 9]], gloire: [50, 'B'],
+    A: ['B1 F#3 B3 D4|B1 F#3 B3 D4|E2 G3 B3 E4|E2 G3 B3 E4|F#2 E3 A#3 C#4|F#2 E3 A#3 C#4|B1 F#3 B3 D4|A1 F#3 B3 D4|G2 G3 B3 D4|G2 G3 B3 D4|D2 F#3 A3 D4|D2 F#3 A3 D4|C#2 G3 B3 E4|F#2 E3 A#3 C#4|B1 F#3 B3 D4|B1 F#3 B3 D4',
+      'F#5:1 B5:1 D6:1|F#6:2 E6:1|G6:1 F#6:1 E6:1|B5:3|C#6:1 A#5:1 C#6:1|E6:2 F#6:1|D6:2 C#6:1|B5:3|D6:1 G6:1 F#6:1|D6:2 B5:1|A5:1 D6:1 F#6:1|A6:3|G6:1 E6:1 C#6:1|A#5:2 C#6:1|B5:3|r:3'],
+    B: ['G2 G3 B3 D4|A2 A3 C#4 E4|F#2 A3 C#4 F#4|B1 F#3 B3 D4|E2 G3 B3 E4|A2 G3 C#4 E4|D2 F#3 A3 D4|F#2 E3 A#3 C#4',
+      'B5:1 D6:1 G6:1|E6:2 C#6:1|A5:1 C#6:1 F#6:1|D6:3|G6:1 E6:1 B5:1|C#6:2 E6:1|F#6:2 D6:1|C#6:3'] },
+  sables: { nom: 'Caravane d’étoiles', bpm: 184, vol: .82, temps: 6, soliste: 'boite', harpe: 'ronde', gamme: [60, [0, 3, 5, 7, 10]], gloire: [51, 'B'],
+    A: ['G2 G3 B3 D4|G2 G3 B3 D4|Ab2 Ab3 C4 Eb4|Ab2 Ab3 C4 Eb4|G2 G3 B3 D4|G2 F3 B3 D4|F2 Ab3 C4 F4|G2 G3 B3 D4|C2 G3 C4 Eb4|C2 G3 C4 Eb4|Ab2 Ab3 C4 Eb4|Ab2 Ab3 C4 Eb4|F2 Ab3 C4 F4|F2 Ab3 C4 Eb4|G2 G3 B3 D4|G2 F3 B3 D4',
+      'D6:3 B5:2 D6:1|G5:2 B5:1 D6:3|Eb6:2 D6:1 C6:3|Ab5:2 C6:1 Eb6:3|D6:3 B5:2 G5:1|B5:2 D6:1 F6:3|F6:2 Eb6:1 C6:3|B5:5 r:1|G6:3 Eb6:2 D6:1|C6:2 D6:1 Eb6:3|Eb6:2 F6:1 Eb6:3|C6:2 Eb6:1 Ab6:3|Ab6:2 F6:1 C6:3|F6:2 Eb6:1 C6:3|D6:2 B5:1 G5:3|B5:5 r:1'],
+    B: ['Eb2 G3 Bb3 Eb4|Bb1 F3 Bb3 D4|C2 G3 C4 Eb4|G2 G3 Bb3 D4|Ab2 Ab3 C4 Eb4|Eb2 G3 Bb3 Eb4|F2 Ab3 C4 F4|G2 G3 B3 D4',
+      'G6:3 Eb6:2 Bb5:1|F6:3 D6:3|Eb6:2 D6:1 C6:3|D6:3 Bb5:3|C6:2 Eb6:1 Ab6:3|G6:3 Eb6:3|F6:2 Eb6:1 C6:3|D6:3 B5:3'] },
+  encre: { reprise: 1, nom: 'L’Astrolabe', bpm: 64, temps: 4, soliste: 'boite', harpe: 'vague', gamme: [62, [0, 2, 4, 7, 9]], gloire: [50, 'A'],
+    A: ['D2 A3 D4 E4 F#4|C#2 A3 B3 C#4 E4|B1 F#3 A3 B3 D4|F#2 A3 C#4 E4|G2 G3 A3 B3 D4|F#2 A3 D4 F#4|E2 G3 B3 D4 E4|A2 G3 A3 D4 E4',
+      'F#5:2 A5:1 D6:1|C#6:3 A5:1|B5:2 D6:1 F#6:1|E6:3 r:1|D6:1.5 B5:.5 G5:1 B5:1|A5:2 F#5:2|G5:1 B5:1 E6:1 D6:1|E6:3 r:1'],
+    B: ['G2 G3 A3 B3 D4|G#2 G#3 B3 E4|F#2 A3 C#4 E4|B1 F#3 B3 D4|E2 G3 B3 D4|F#2 A3 C#4 E4|G2 G3 A3 B3 D4|A2 A3 C#4 E4',
+      'B5:1.5 A5:.5 G5:1 B5:1|G#5:2 B5:1 E6:1|C#6:3 A5:1|D6:1 C#6:1 B5:1 F#5:1|G5:1.5 A5:.5 B5:1 D6:1|C#6:2 E6:2|D6:1 B5:1 G5:1 F#5:1|E5:1 A5:1 C#6:2'] },
+  aurore: { reprise: 1, nom: 'Voiles du Nord', bpm: 46, vol: 1.2, temps: 4, soliste: 'verre', harpe: 'goutte', gamme: [67, [0, 2, 4, 7, 9]], gloire: [55, 'B'],
+    A: ['E2 G3 B3 D4 F#4|C2 G3 B3 E4|B1 G3 A3 B3 D4|D2 F#3 A3 D4 E4|A1 G3 C4 E4|E2 G3 B3 E4|C2 E3 G3 B3 D4|D2 G3 A3 D4',
+      'B5:3 D6:1|E6:3 D6:1|B5:2 G5:2|A5:4|C6:3 B5:1|G5:2 B5:2|E6:2 D6:1 B5:1|A5:3 r:1'],
+    B: ['C2 G3 C4 E4|D2 F#3 A3 D4|B1 F#3 A3 D4|E2 G3 B3 E4|A1 G3 C4 E4|B1 F#3 A3 D4|C2 G3 B3 E4|D2 F#3 A3 D4',
+      'G5:2 E6:2|F#6:3 E6:1|D6:2 B5:2|B5:4|C6:2 E6:2|D6:3 B5:1|B5:2 G5:2|A5:4'] },
+  braise: { reprise: 1, nom: 'Valse du crépuscule', bpm: 92, vol: .93, temps: 3, soliste: 'boite', harpe: 'valse', gamme: [62, [0, 2, 3, 5, 7]], gloire: [53, 'B'],
+    A: ['D2 A3 D4 F4|D2 A3 D4 F4|G2 Bb3 D4 G4|G2 Bb3 D4 G4|A2 G3 C#4 E4|E2 G3 C#4 E4|D2 A3 D4 F4|C2 A3 D4 F4|Bb1 Bb3 D4 F4|A1 A3 C4 F4|G2 Bb3 D4 G4|F2 A3 D4 F4|E2 G3 Bb3 D4|A2 G3 C#4 E4|D2 A3 D4 F4|D2 A3 D4 F4',
+      'A5:2 D6:1|F6:1.5 E6:.5 D6:1|D6:2 Bb5:1|G5:3|C#6:2 E6:1|G6:1.5 F6:.5 E6:1|F6:2 D6:1|A5:3|D6:2 F6:1|C6:2 A5:1|Bb5:1 A5:1 G5:1|A5:3|Bb5:2 G5:1|A5:1 C#6:1 E6:1|D6:3|r:3'],
+    B: ['F2 A3 C4 F4|E2 G3 C4 E4|D2 A3 D4 F4|Bb1 Bb3 D4 F4|G2 Bb3 D4 G4|C2 G3 Bb3 E4|A2 G3 C#4 E4|A2 G3 C#4 E4',
+      'C6:2 A5:1|G5:2 C6:1|D6:1 E6:1 F6:1|D6:3|Bb5:2 D6:1|E6:2 D6:1|C#6:2 E6:1|A5:3'] },
+  corail: { reprise: 1, nom: 'Carillons de corail', bpm: 200, vol: .8, temps: 6, soliste: 'celesta', harpe: 'ronde', gamme: [66, [0, 3, 5, 7, 10]], gloire: [57, 'B'],
+    A: ['F#2 A3 C#4 E4|F#2 A3 C#4 E4|D2 A3 D4 F#4|D2 A3 D4 F#4|A2 A3 C#4 E4|A2 A3 C#4 E4|G#2 G#3 B3 E4|E2 G#3 B3 E4|F#2 A3 C#4 E4|F#2 A3 C#4 E4|D2 A3 D4 F#4|D2 A3 D4 F#4|B1 F#3 B3 D4|C#2 G#3 C#4 E4|D2 A3 D4 F#4|E2 G#3 B3 E4',
+      'C#6:3 A5:2 B5:1|C#6:2 E6:1 F#6:3|F#6:3 D6:2 E6:1|F#6:2 E6:1 D6:3|E6:3 C#6:2 B5:1|E6:2 A6:1 E6:3|B5:3 G#5:2 B5:1|E6:5 r:1|C#6:3 A5:2 B5:1|C#6:2 E6:1 F#6:3|A6:3 F#6:2 E6:1|D6:2 E6:1 F#6:3|D6:3 B5:2 C#6:1|E6:2 C#6:1 G#5:3|F#5:2 A5:1 D6:3|E6:3 r:3'],
+    B: ['B1 F#3 B3 D4|C#2 G#3 C#4 E4|D2 A3 D4 F#4|E2 G#3 B3 E4|B1 F#3 B3 D4|C#2 G#3 C#4 E4|D2 A3 D4 F#4|E2 A3 B3 E4',
+      'B5:2 D6:1 F#6:3|E6:2 C#6:1 G#5:3|A5:2 D6:1 F#6:3|G#6:3 E6:3|F#6:2 D6:1 B5:3|C#6:2 E6:1 G#6:3|A6:3 F#6:3|E6:6'] },
+  aube: { reprise: 1, nom: 'Premier matin', bpm: 72, temps: 4, soliste: 'celesta', harpe: 'vague', gamme: [65, [0, 2, 4, 7, 9]], gloire: [53, 'A'],
+    A: ['F2 A3 C4 F4 G4|E2 G3 C4 E4|D2 A3 C4 F4|Bb1 F3 Bb3 D4|G2 G3 Bb3 D4 F4|A2 A3 C4 F4|Bb1 F3 Bb3 D4|C2 G3 C4 D4',
+      'C5:1 F5:1 A5:1 C6:1|G5:3 C5:1|A5:1 F5:1 A5:1 D6:1|D6:1.5 C6:.5 Bb5:1 F5:1|Bb5:1 D6:1 F6:2|C6:3 A5:1|D6:1 F6:1 D6:1 Bb5:1|C6:3 r:1'],
+    B: ['Bb1 F3 Bb3 D4|C2 G3 C4 E4|A2 G3 C4 E4|D2 A3 D4 F4|G2 G3 Bb3 D4 F4|C2 G3 Bb3 E4|F2 A3 C4 F4|F2 A3 C4 F4',
+      'D6:2 F6:2|E6:2 G6:1 E6:1|C6:2 E6:2|D6:3 A5:1|Bb5:1 C6:1 D6:1 F6:1|E6:3 C6:1|A5:1 C6:1 F6:2|F6:3 r:1'] },
+};
+const midi = n => { const m = /^([A-G])([#b]?)(\d)$/.exec(n); return { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m[1]] + (m[2] === '#' ? 1 : m[2] ? -1 : 0) + 12 * (+m[3] + 1); };
+const hz = m => 440 * Math.pow(2, (m - 69) / 12);
+for (const p of Object.values(PIECES)) for (const k of 'AB') p[k] = {
+  acc: p[k][0].split('|').map(a => a.split(' ').map(midi)),
+  mel: p[k][1].split('|').map(b => { let t = 0; return b.split(' ').map(x => { const [n, d] = x.split(':'), o = { t, d: +d, m: n === 'r' ? 0 : midi(n) }; t += +d; return o; }).filter(o => o.m); }),
+};
+
+/* ---------- instruments ---------- */
+// Frappés : [rapport, amplitude, amortissement en s] ; tenus : harmoniques élargies par FFT, en boucle sans couture.
+const FRAPPES = {
+  boite: { bases: [74, 86], dur: 2.8, att: .001, bruit: .1, p: [[1, 1, .8], [2, .2, .6], [3.01, .13, .4], [6.27, .32, .16], [11.4, .08, .05]] },
+  celesta: { bases: [74, 86], dur: 2.6, att: .003, bruit: .03, p: [[1, 1, .7], [2, .18, .5], [4, .3, .3], [10, .06, .08]] },
+  carillon: { bases: [81], dur: 4.5, att: .002, bruit: 0, p: [[1, .6, 1.4], [1.003, .5, 1.5], [2.002, .22, .9], [2.76, .12, .5], [5.4, .06, .2]] },
+  harpe: { bases: [48, 60, 72], dur: 3.2, att: .002, bruit: .04, p: Array.from({ length: 12 }, (_, i) => [i + 1, Math.abs(Math.sin((i + 1) * .9)) / Math.pow(i + 1, 1.25), .95 / (1 + i * .5)]) },
+  basse: { bases: [36], dur: 4.5, att: .02, bruit: 0, p: [[1, 1, 1.5], [2, .4, 1], [3, .14, .6], [4, .05, .4]] },
+};
+const TENUS = {
+  nappe: { base: 57, large: 26, h: n => 1 / Math.pow(n, 1.7), n: 14 },
+  choeur: { base: 62, large: 20, h: (n, f) => (Math.exp(-(((f - 620) / 260) ** 2)) + .5 * Math.exp(-(((f - 1080) / 260) ** 2)) + .14 * Math.exp(-(((f - 2600) / 500) ** 2)) + .12) / Math.pow(n, .6), n: 18 },
+  verre: { base: 79, large: 7, h: n => [0, 1, .16, .1, .03][n] || 0, n: 4 },
+};
+function fft(re, im) {
+  const n = re.length; for (let i = 1, j = 0; i < n; i++) { let b = n >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } }
+  const C = new Float64Array(n / 2), D = new Float64Array(n / 2); for (let i = 0; i < n / 2; i++) { C[i] = Math.cos(6.283185307179586 * i / n); D[i] = Math.sin(6.283185307179586 * i / n); }
+  for (let l = 2; l <= n; l <<= 1) { const h = l >> 1, s = n / l; for (let i = 0; i < n; i += l) for (let k = 0; k < h; k++) { const c = C[k * s], d = D[k * s], a = i + k, b = a + h, x = re[b] * c - im[b] * d, y = re[b] * d + im[b] * c; re[b] = re[a] - x; im[b] = im[a] - y; re[a] += x; im[a] += y; } }
+}
+function norme(b, cible) { let m = 0; for (let c = 0; c < b.numberOfChannels; c++) for (const v of b.getChannelData(c)) m = Math.max(m, Math.abs(v)); for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] *= cible / m; } return b; }
+function frappe(ac, I, base) {
+  const sr = ac.sampleRate, L = sr * I.dur | 0, b = ac.createBuffer(1, L, sr), d = b.getChannelData(0), f = hz(base);
+  for (const [r, a, tau] of I.p) { if (f * r > 15000) continue; const w = 6.283185307179586 * f * r / sr, k = Math.exp(-1 / (tau * sr)), c = Math.cos(w) * k, s = Math.sin(w) * k; let x = 0, y = a; const n = Math.min(L, tau * sr * 8 | 0); for (let i = 0; i < n; i++) { d[i] += x; const X = x * c + y * s; y = y * c - x * s; x = X; } }
+  if (I.bruit) for (let i = 0; i < sr * .012; i++) d[i] += (Math.random() * 2 - 1) * I.bruit * Math.exp(-i / (sr * .003));
+  const A = I.att * sr | 0; for (let i = 0; i < A; i++) d[i] *= i / A; for (let i = 0; i < 2000; i++) d[L - 1 - i] *= i / 2000;
+  return norme(b, .9);
+}
+function tenu(ac, I) {
+  const N = 1 << 17, sr = ac.sampleRate, re = new Float64Array(N), im = new Float64Array(N), f = hz(I.base);
+  for (let n = 1; n <= I.n; n++) {
+    const c = f * n, w = (Math.pow(2, I.large / 1200) - 1) * c, a = I.h(n, c) / Math.sqrt(w); if (!a || c > 14000) continue;
+    for (let k = Math.max(1, (c - 4 * w) * N / sr | 0), z = (c + 4 * w) * N / sr | 0; k <= z; k++) { const g = a * Math.exp(-(((k * sr / N - c) / w) ** 2)); for (const q of [k, N - k]) { const p = Math.random() * 6.2832; re[q] += g * Math.cos(p); im[q] += g * Math.sin(p); } }
+  }
+  fft(re, im); const b = ac.createBuffer(2, N, sr), l = b.getChannelData(0), r = b.getChannelData(1); for (let i = 0; i < N; i++) { l[i] = re[i]; r[i] = im[i]; } return norme(b, .9);
+}
+
+// Les instruments se calculent en tâche de fond au chargement ; à défaut, à la première note.
+const Banque = (() => {
+  const b = {}, ac = { sampleRate: 44100, createBuffer: (numberOfChannels, length, sampleRate) => new AudioBuffer({ numberOfChannels, length, sampleRate }) };
+  const son = (k, m) => { const I = FRAPPES[k]; if (!I) return [b[k] ||= tenu(ac, TENUS[k]), TENUS[k].base]; const n = I.bases.reduce((a, c) => Math.abs(c - m) < Math.abs(a - m) ? c : a); return [b[k + n] ||= frappe(ac, I, n), n]; };
+  const file = [...Object.keys(TENUS).map(k => [k, 0]), ...Object.entries(FRAPPES).flatMap(([k, I]) => I.bases.map(n => [k, n]))];
+  const suite = () => { const f = file.shift(); if (f) { son(...f); setTimeout(suite, 40); } }; setTimeout(suite, 500);
+  return { son, get reste() { return file.length; } };
+})();
+
+/* ---------- interprète ---------- */
+// etat() rend { p : avancement 0..1, tendu : dernier tour, finie } ; programme(t) écrit les notes jusqu'à l'instant t.
+function Musique(ac, sortie, etat, alea = Math.random) {
+const B = {}, son = Banque.son;
+  const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = .3; lp.frequency.value = 6000; lp.connect(sortie);
+  // salle : queue longue qui s'assourdit
+  const L = ac.sampleRate * 3.6 | 0, ir = ac.createBuffer(2, L, ac.sampleRate); for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let y = 0; for (let i = 900; i < L; i++) { const u = i / L; y += (Math.random() * 2 - 1 - y) * (.75 - .65 * u); d[i] = y * Math.exp(-5.2 * u) * Math.min(1, (i - 900) / 700); } }
+  const salle = ac.createConvolver(); salle.buffer = ir; const retour = ac.createGain(); retour.gain.value = .6; salle.connect(retour); retour.connect(lp);
+  // une couche = un volume, avec son envoi vers la salle
+  for (const [k, envoi] of [['nappe', .3], ['solo', .5], ['harpe', .4], ['basse', .08], ['carillon', .8], ['choeur', .6]]) { const g = B[k] = ac.createGain(), e = ac.createGain(); g.gain.value = 0; e.gain.value = envoi; g.connect(e); e.connect(salle); g.connect(lp); }
+  let id = null, P, scene = null, prochain = 0, mes = 0, sec = null, tour = 0, marche = 1, retards = 0, dernier = '', choeur = false, tendu = false;
+  const pif = l => l[alea() * l.length | 0], doux = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
+  function note(couche, k, m, t, dur, vol, pan = 0) {
+    const [b, base] = son(k, m), s = ac.createBufferSource(), g = ac.createGain(), T = Math.max(0, t); s.buffer = b; s.playbackRate.value = Math.pow(2, (m - base) / 12);
+    let q = g; if (pan && ac.createStereoPanner) { q = ac.createStereoPanner(); q.pan.value = pan; g.connect(q); } q.connect(scene[couche]);
+    if (TENUS[k]) { const a = k === 'verre' ? .35 : Math.min(2.2, dur * .45), r = k === 'verre' ? 1.1 : a * 1.3; s.loop = true; g.gain.value = 0; g.gain.setValueAtTime(0, T); g.gain.linearRampToValueAtTime(vol, T + a); g.gain.setValueAtTime(vol, T + Math.max(a, dur)); g.gain.linearRampToValueAtTime(0, T + Math.max(a, dur) + r); s.start(T, alea() * 2); s.stop(T + Math.max(a, dur) + r + .05); }
+    else { g.gain.value = vol; s.connect(g); s.start(T); return; }
+    s.connect(g);
+  }
+  function lance(nom, { dans = .15, theme = null } = {}) {
+    const t = ac.currentTime; if (scene) { const v = scene; for (const g of Object.values(v)) { g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, .45); } setTimeout(() => Object.values(v).forEach(g => g.disconnect()), 4000); }
+    scene = {}; for (const k in B) { scene[k] = ac.createGain(); scene[k].connect(B[k]); }
+    id = nom; P = PIECES[nom]; dernier = ''; prochain = t + dans; tour = theme === 'B' ? 1 : 0; section(theme ? { th: theme, chante: 1 } : { th: 'A', chante: 0, n: P.temps === 4 ? 2 : 4 });
+  }
+  // Forme : le thème passe, puis la pièce respire. Chaque retour est réinstrumenté.
+  function section(f) {
+    if (!f) { const chante = !sec.chante; f = { th: chante ? 'AB'[tour % 2] : pif('AAB'), chante, n: chante ? undefined : 8 }; }
+    const bis = tour > 1; if (f.chante) tour++; sec = { ...f, n: Math.min(f.n || 99, P[f.th].acc.length), voix: bis ? pif([P.soliste, P.soliste, 'celesta', 'boite']) : P.soliste, trous: bis ? pif([0, 0, .18]) : 0, double: bis && alea() < .4, motif: pif([P.harpe, P.harpe, P.harpe === 'valse' ? 'valse' : 'goutte']) }; mes = 0;
+  }
+  function mesure(t, tps) {
+    const N = P.temps, [bas, ...v] = P[sec.th].acc[mes], duree = N * tps, h = x => t + x * tps + (alea() - .5) * .014, vel = () => .85 + alea() * .3;
+    v.forEach((m, i) => note('nappe', 'nappe', m, t, duree, .13, (i / (v.length - 1) - .5) * .5));
+    if (choeur) v.slice(-3).forEach((m, i) => note('choeur', 'choeur', m + (i ? 0 : 12), t, duree, .1, (i - 1) * .4));
+    note('basse', 'basse', bas < 35 ? bas + 12 : bas, h(0), 0, .2); if (N === 4 && duree < 4.5 && alea() < .4) note('basse', 'basse', (bas < 35 ? bas + 12 : bas) + 12, h(2.5), 0, .09);
+    const e = [...v, ...v.map(m => m + 12)].sort((a, b) => a - b), H = (x, i, g = 1) => note('harpe', 'harpe', e[Math.min(e.length - 1, i)], h(x), 0, .3 * g * vel(), -.35 + .7 * i / e.length);
+    if (sec.motif === 'vague') [0, 1, 2, 3, 4, 3, 2, 1].forEach((i, k) => (k || alea() < .7) && H(k / 2, i + (mes % 2 && k > 3 ? 1 : 0), k % 4 ? .75 : 1));
+    else if (sec.motif === 'valse') { [1, 2].forEach(x => [1, 2].forEach(i => H(x + i * .02, i, .7))); if (alea() < .35) H(2.5, 4, .6); }
+    else if (sec.motif === 'ronde') [0, 2, 1, 3, 2, 4].forEach((i, k) => H(k, i + (mes % 4 === 3 ? 1 : 0), k % 3 ? .7 : 1));
+    else [0, 1, 2, 3].forEach(k => alea() < .6 && H(k * N / 4 + (N === 4 && alea() < .3 ? .5 : 0), 2 + (alea() * 4 | 0), .85));
+    if (tendu) { // dernier tour : un pouls à la basse, et la harpe qui insiste sur une seule note
+      const r = bas < 35 ? bas + 12 : bas, pasB = N === 6 ? 3 : 1, haut = v[v.length - 1] + 12; for (let x = pasB; x < N; x += pasB) note('basse', 'basse', x % (2 * pasB) ? r : r + 12, h(x), 0, .13);
+      for (let x = 0; x < N; x += N === 6 ? 1 : .5) note('harpe', 'harpe', haut, h(x), 0, (x % (N === 6 ? 3 : 1) ? .1 : .17) * vel(), .4);
+    }
+    const mel = P[sec.th].mel[mes];
+    if (sec.chante) for (const n of mel) {
+      if (n.t && alea() < sec.trous) continue; const fort = n.t ? .82 : 1; note('solo', sec.voix, n.m, h(n.t), n.d * tps, (sec.voix === 'verre' ? .2 : .34) * fort * vel(), .08);
+      if (sec.double) note('solo', 'celesta', n.m - 12, h(n.t) + .02, n.d * tps, .14 * fort, -.15);
+      if (!n.t && mes % 2 === 0) note('carillon', 'carillon', n.m + (n.m < 84 ? 12 : 0), h(N / 2), 0, .11, .5);
+    } else if (mes % 2 && alea() < .6) { // écho d'une bribe du thème, ramenée sur l'accord
+      const cl = v.map(m => m % 12), s = mel.slice(0, 2 + (alea() * 2 | 0)); for (const n of s) { let m = n.m; while (!cl.includes(m % 12)) m--; note(alea() < .5 ? 'solo' : 'carillon', 'carillon', m, h(n.t), 0, .15 * vel(), alea() - .5); }
+    } else if (alea() < .5) note('carillon', 'carillon', pif(v) + 24, h(pif([1, 2])), 0, .12, alea() - .5);
+  }
+  function dose(e, t, vite) { // les couches suivent la partie
+    const s = [e.p.toFixed(2), e.tendu, e.finie].join(); if (s === dernier) return; dernier = s; const p = e.finie ? 1 : e.p; tendu = !!e.tendu;
+    const G = { nappe: tendu ? .75 : .9, solo: tendu ? .8 : 1, harpe: tendu ? 1.05 : .4 + .6 * doux(0, .35, p), basse: tendu ? 1.1 : .25 + .75 * doux(.1, .5, p), carillon: tendu ? .5 : .35 + .65 * doux(.3, .7, p), choeur: tendu ? .8 : doux(.55, .95, p) };
+    choeur = G.choeur > 0; for (const k in G) { G[k] *= P.vol || 1; }
+    for (const k in G) vite ? B[k].gain.setValueAtTime(G[k], t) : B[k].gain.setTargetAtTime(G[k], t, 1.6);
+    const f = tendu ? 7600 : 4200 + 7000 * p; vite ? lp.frequency.setValueAtTime(f, t) : lp.frequency.setTargetAtTime(f, t, .8); marche = tendu ? 1.14 : 1; // au dernier tour, le ressort se resserre
+  }
+  return {
+    lance, get id() { return id; }, get retards() { return retards; }, get section() { return sec && { ...sec, mes }; },
+    programme(jusqua) {
+      const t = ac.currentTime; dose(etat(), t, t === 0); if (prochain < t) { prochain = t + .1; retards++; }
+      while (prochain < jusqua) {
+        const fin = mes === sec.n - 1, tps = 60 / P.bpm / marche * (fin && sec.chante ? 1.06 : 1); mesure(prochain, tps); prochain += P.temps * tps; if (++mes >= sec.n) section();
+      }
+    },
+  };
+}
+
+// Tout le son est synthétisé : aucun fichier audio.
+const Son = (() => {
+  let ac, sfx, mus, rev, noise, zik;
+  // les effets sont accordés sur la pièce en cours
+  const penta = i => { const [b, N] = PIECES[piece()].gamme; return hz(b + N[i % 5] + 12 * Math.floor(i / 5)); };
+  // Le contexte se monte en silence au chargement ; il ne démarre qu'au premier geste du joueur.
+  let ouvert = false;
+  const init = () => { ouvert = true; monte(); if (ac) ac.resume(); };
+  const attend = () => Banque.reste ? setTimeout(attend, 100) : monte(); setTimeout(attend, 700);
+  function monte() {
+    if (ac) return;
+    try { ac = new (window.AudioContext || window.webkitAudioContext)(); if (!ouvert) ac.suspend(); } catch { return; }
+    const comp = ac.createDynamicsCompressor(); comp.connect(ac.destination);
+    sfx = ac.createGain(); mus = ac.createGain(); sfx.connect(comp); mus.connect(comp);
+    const L = ac.sampleRate * 3, b = ac.createBuffer(2, L, ac.sampleRate);
+    for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < L; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / L, 3); }
+    const cv = ac.createConvolver(); cv.buffer = b; rev = ac.createGain(); rev.gain.value = .35; rev.connect(cv); cv.connect(comp);
+    noise = ac.createBuffer(1, ac.sampleRate * .3, ac.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    volumes(); orchestre();
+  }
+  function volumes() { if (!ac) return; sfx.gain.setTargetAtTime(cfg.sons / 100, ac.currentTime, .03); mus.gain.setTargetAtTime(cfg.musique / 100 * .8, ac.currentTime, .3); rev.gain.setTargetAtTime(.35 * cfg.sons / 100, ac.currentTime, .1); }
+  function souffle(f, q, dur, vol, when = 0) {
+    if (!ac) return; const t = ac.currentTime + when, s = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain();
+    s.buffer = noise; b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+    s.connect(b); b.connect(g); g.connect(sfx); s.start(t, Math.random() * .1, dur + .02);
+  }
+  function ton(f, dur, vol, { type = 'sine', when = 0, to, wet = false, out } = {}) {
+    if (!ac) return; const t = ac.currentTime + when, o = ac.createOscillator(), g = ac.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur);
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+    o.connect(g); g.connect(out || sfx); if (wet) g.connect(rev); o.start(t); o.stop(t + dur + .05);
+  }
+  const cloche = (f, vol, when = 0, out) => { ton(f, 1.5, vol, { when, wet: !out, out }); ton(f * 2.76, .5, vol * .25, { when, out }); ton(f * 2, .9, vol * .3, { when, out }); };
+  // Musique : une pièce par tapis, ou celle choisie dans les réglages.
+  const piece = () => PIECES[cfg.morceau] ? cfg.morceau : PIECES[cfg.ciel] ? cfg.ciel : 'encre';
+  const etat = () => J && S && S.phase !== 'compte' ? { p: Math.max(...S.g.map((_, j) => avance(j))), tendu: S.fermeur >= 0, finie: false } : { p: J?.finie ? 1 : .3, tendu: false, finie: !!J?.finie };
+  function orchestre() {
+    zik = Musique(ac, mus, etat); zik.lance(piece());
+    setInterval(() => { if (ac.state === 'running' && cfg.musique > 0) zik.programme(ac.currentTime + .6); }, 150);
+  }
+  return {
+    init, volumes, morceau: theme => zik && (theme || zik.id !== piece()) && zik.lance(piece(), { dans: .7, theme: theme ? 'A' : null }), get zik() { return zik; }, dort: v => ac && ouvert && (v ? ac.suspend() : ac.resume()),
+    prise: () => souffle(2600, 1.2, .05, .22), pose: () => { souffle(900, .8, .08, .5); ton(130, .09, .22, { to: 70 }); },
+    tire: () => souffle(1900, .7, .11, .34), donne: () => souffle(1500 + Math.random() * 900, .9, .05, .2),
+    tourne: () => { souffle(3200, 1.5, .06, .28, .05); }, refus: () => { ton(150, .13, .16, { type: 'triangle', to: 105 }); },
+    recycle: () => { for (let i = 0; i < 6; i++) souffle(1300 + i * 160, .8, .06, .22, i * .035); },
+    // l'éclipse : trois cloches qui montent, un souffle grave, et une note tenue à la sortie de l'ombre
+    eclipse: (v, moi) => { const k = moi ? 1 : .55, r = 12 - Math.max(0, v); ton(hz(38), 1.3, .26 * k, { to: hz(26), wet: true }); souffle(420, .6, .7, .3 * k); [0, 2, 4].forEach((n, i) => cloche(penta(n + (r >> 2)), .15 * k, .1 + i * .11)); if (moi) [7, 9, 12].forEach((n, i) => cloche(penta(n), .08, .52 + i * .07)); },
+    ferme: () => { ton(hz(38), 2.6, .34, { wet: true }); ton(hz(45), 2.2, .16, { when: .02, wet: true }); cloche(penta(5), .16); cloche(penta(3), .14, .24); cloche(penta(0), .14, .48); },
+    compte: j => cloche(penta(2 + j * 2), .11),
+    defaite: () => { [7, 5, 3, 2, 0].forEach((n, i) => cloche(penta(n), .1, i * .19)); ton(penta(0) / 2, 2.4, .1, { when: .8, wet: true, type: 'triangle' }); },
+    victoire: () => { const [r, th] = PIECES[piece()].gloire; if (zik) zik.lance(piece(), { dans: 3, theme: th }); [0, 2, 4, 5, 7, 9, 10, 12, 14].forEach((n, i) => cloche(penta(n), .13, i * .11)); [0, 7, 12, 16, 19].forEach(n => ton(hz(r + n), 5, .07, { type: 'triangle', when: 1, wet: true })); ton(55, 2.5, .4, { when: 1, to: 36 }); },
+  };
+})();
+
+const E = Engine, plateau = $('#plateau');
+let S = null;            // état de la manche (moteur)
+let J = null;            // la partie : format, niv, figs, jour, seed, manche, scores, comptee, finie, classe, bilan
+let M = {};              // mesures de la table
+let occupe = true, tour = 0, provis = new Map(), curseur = -1, survol = null, prise = null;
+const val = id => E.VAL[id], MOI = 0;
+// vitesse 3 : réservée aux tests
+const dort = ms => new Promise(r => setTimeout(r, ms)), pas = ms => dort(ms * [1.7, 1, .5, .04][cfg.vitesse] * (cfg.calme ? .8 : 1));
+const nomNiv = k => k === 'j' ? 'Défi du jour' : E.NIVEAUX[k].nom;
+const nom = j => j === MOI ? 'Toi' : E.FIGURES[J.figs[j - 1]].nom;
+const pts = n => `${Art.num(n)} point${Math.abs(n) > 1 ? 's' : ''}`;
+
+/* ---------- cartes à l'écran : x, y désignent le centre ---------- */
+const cartes = E.VAL.map((_, id) => {
+  const el = document.createElement('div'); el.className = 'carte'; el.dataset.c = id; el.innerHTML = '<img alt="" draggable="false"><img alt="" draggable="false">'; el.style.display = 'none'; plateau.append(el);
+  return { id, el, r: el.children[0], v: el.children[1], x: 0, y: 0, tx: 0, ty: 0, vx: 0, vy: 0, a: -1, ta: -1, s: 1, ts: 1, bs: 1, rz: 0, tr: 0, z: 0, k: 190, vole: false, att: 0, prop: null, vu: null, cache: true };
+});
+const place = (cl, html = '') => { const e = document.createElement('div'); e.className = 'place ' + cl; e.innerHTML = html; plateau.prepend(e); return e; };
+const P = { pile: place('pile', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.400" stroke-linecap="round"><path d="M19 8a8 8 0 1 0 1 5M20 4v5h-5"/></svg>'), def: place('def'), g: [0, 1, 2, 3].map(j => Array.from({ length: 12 }, () => place('case', '<svg viewBox="-12 -12 24 24"><circle r="5.500" fill="none" stroke="currentColor"/><path d="' + Art.rays(12, 7, 10.5, .1) + '" fill="currentColor"/></svg>'))) };
+const cadre = place('cadre'), plaques = [1, 2, 3].map(() => { const e = document.createElement('div'); e.className = 'plaque'; plateau.append(e); return e; });
+const totaux = [0, 1, 2, 3].map(() => { const e = document.createElement('div'); e.className = 'total'; plateau.append(e); return e; });
+
+// Les SVG deviennent des images fixes à la taille affichée : bien plus léger pour la carte graphique.
+let lot = 0, retaille = 0; const faces = {};
+async function habille() {
+  const l = ++lot, d = Math.min(devicePixelRatio || 1, 2), w = Math.round(M.cw * d * 1.06), h = Math.round(M.ch * d * 1.06);
+  const pose = (k, u) => { faces[k] = u; for (const c of cartes) if (k === 'dos') c.v.src = u; else if (val(c.id) === k) c.r.src = u; };
+  const fige = async src => { const i = new Image(); i.src = src; await i.decode(); const k = document.createElement('canvas'); k.width = w; k.height = h; const x = k.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(i, 0, 0, w, h); return k.toDataURL(); };
+  const src = { dos: Art.back(cfg.dos) }; for (let v = -2; v <= 12; v++) src[v] = Art.face(v);
+  for (const k of ['dos', ...Array.from({ length: 15 }, (_, i) => i - 2)]) { if (!faces[k]) pose(k, src[k]); try { const u = await fige(src[k]); if (l !== lot) return; pose(k, u); } catch { } }
+}
+function mesure() {
+  const W = innerWidth, H = innerHeight, haut = 66, n = J ? J.figs.length : 2, dispo = H - haut - 18;
+  let ho = dispo * (n === 1 ? .118 : .102), go = ho * .07, bo = 3 * ho + 2 * go, entre = Math.max(18, dispo * .04);
+  let ch = (dispo - bo - entre) / 3.12, cw = ch / 1.5, g = ch * .06;
+  const max = W * .4; if (4 * cw + 3 * g > max) { const k = max / (4 * cw + 3 * g); cw *= k; ch *= k; g *= k; }
+  cw = Math.round(cw); ch = Math.round(ch); const wo = ho / 1.5, plaq = Math.max(104, Math.min(140, W * .085)), bloc = plaq + 12 + 4 * wo + 3 * go, ecart = Math.min(90, (W - 30 - n * bloc) / (n + .001));
+  const large = 4 * cw + 3 * g, x0 = W / 2 - large / 2, y0 = haut + bo + entre + (dispo - bo - entre - 3 * ch - 2 * g) / 2;
+  const cxG = Math.max(cw * 1.2 + 14, x0 - Math.min(x0 / 2, cw * 1.55)), py = y0 + ch * .5 + ch * .34, rd = (W - x0 - large) / 2;
+  M = { W, H, cw, ch, g, x0, y0, large, so: wo / cw,
+    pile: [cxG - cw * .58, py], def: [cxG + cw * .58, py], main: [cxG, py + ch * 1.17], bas: y0 + 3 * ch + 2 * g,
+    astre: { x: W - rd, y: y0 + (3 * ch + 2 * g) / 2, r: Math.min(rd * .8, (3 * ch) * .42) },
+    adv: j => { const X = n === 1 ? W / 2 - (4 * wo + 3 * go) / 2 - plaq - 12 : W / 2 - (n * bloc + (n - 1) * ecart) / 2 + (j - 1) * (bloc + ecart); return { px: X, gx: X + plaq + 12, y: haut, wo, ho, go, plaq, bo }; } };
+  const st = document.documentElement.style; st.setProperty('--cw', cw + 'px'); st.setProperty('--ch', ch + 'px'); st.setProperty('--wo', wo + 'px');
+  const met = (e, x, y, w, h) => { e.style.cssText = `left:${x - w / 2}px;top:${y - h / 2}px;width:${w}px;height:${h}px`; };
+  met(P.pile, ...M.pile, cw, ch); met(P.def, ...M.def, cw, ch);
+  for (let j = 0; j < 4; j++) { const on = j <= n; for (let i = 0; i < 12; i++) { const e = P.g[j][i]; if (!on) { e.style.display = 'none'; continue; } const [x, y] = lieu(j, i); met(e, x, y, j ? wo : cw, j ? ho : ch); }
+    const T = totaux[j], c = on && lieu(j, 4), d = on && lieu(j, 7); if (on) { T.style.left = (c[0] + d[0]) / 2 + 'px'; T.style.top = c[1] + 'px'; T.style.fontSize = (j ? ho * .62 : ch * .52) + 'px'; } }
+  cadre.style.cssText = `left:${x0 - 13}px;top:${y0 - 13}px;width:${large + 26}px;height:${3 * ch + 2 * g + 26}px`;
+  plaques.forEach((e, k) => { if (k >= n) return e.style.display = 'none'; const a = M.adv(k + 1); e.style.cssText = `left:${a.px}px;top:${a.y}px;width:${a.plaq}px;height:${a.bo}px;--p:${Math.min(a.bo * .36, a.plaq * .74)}px`; });
+  const c = $('#consigne').style; c.left = cxG + 'px'; c.top = y0 + 'px'; c.width = 2 * Math.min(cxG - 8, x0 - 24 - cxG) + 'px'; c.height = ch * .32 + 'px';
+  const v = $('#avis').style; v.left = (x0 - 13) / 2 + 'px'; v.maxWidth = x0 - 37 + 'px';
+  const t = $('#manche').style; t.left = M.astre.x + 'px'; t.top = Math.min(H - 30, M.astre.y + M.astre.r * 1.06 + 12) + 'px';
+}
+// Colonne = i / 3, rangée = i % 3.
+function lieu(j, i) { const k = i / 3 | 0, r = i % 3; if (!j) return [M.x0 + k * (M.cw + M.g) + M.cw / 2, M.y0 + r * (M.ch + M.g) + M.ch / 2]; const a = M.adv(j); return [a.gx + k * (a.wo + a.go) + a.wo / 2, a.y + r * (a.ho + a.go) + a.ho / 2]; }
+const lieuMain = j => { if (!j) return [...M.main, 1.04]; const a = M.adv(j); return [a.gx - a.wo * .82, a.y + a.bo - a.ho * .55, M.so * 1.12]; };
+
+function montreCarte(c, v) { if (c.cache === !v) return; c.cache = !v; c.el.style.display = v ? '' : 'none'; }
+function vise(id, x, y, face, z, s = 1, att = 0) {
+  const c = cartes[id], o = { x: Math.round(x), y: Math.round(y), a: face ? 1 : -1, z, s }; montreCarte(c, true);
+  if (att > 0) { c.att = att; c.prop = o; c.z = z; c.el.style.zIndex = c.vole ? 300 + z : z; } else { c.att = 0; c.prop = null; pose(c, o); }
+}
+function pose(c, o) {
+  if (Math.abs(o.x - c.x) + Math.abs(o.y - c.y) > 3 || o.a !== c.ta) c.vole = true;
+  c.tx = o.x; c.ty = o.y; c.ta = o.a; c.z = o.z; c.ts = c.bs = o.s; c.tr = 0; c.k = 190; c.el.style.zIndex = c.vole ? 300 + o.z : o.z;
+}
+function range(id, x, y, a) { const c = cartes[id]; c.prop = null; c.x = c.tx = x; c.y = c.ty = y; c.vx = c.vy = 0; c.a = c.ta = a; c.s = c.ts = c.bs = 1; c.vole = false; montreCarte(c, false); }
+// Fait converger toutes les cartes vers leur place. attente(id) : retard en secondes.
+function dispose(attente = () => 0) {
+  if (!S) return; let z = 1; const L = S.pile.length;
+  S.pile.forEach((id, k) => { const e = L - 1 - k; if (e > 2 && !cartes[id].vole) range(id, ...M.pile, -1); else vise(id, M.pile[0] - e * 1.6, M.pile[1] - e * 1.6, false, z + k, 1, attente(id)); }); z += L;
+  const D = S.def.filter(id => !provis.has(id)); D.forEach((id, k) => { if (D.length - k > 5) range(id, ...M.def, 1); else { const t = (id * 37 % 7 - 3) * .5; vise(id, M.def[0] + t, M.def[1] + t * .6, true, z + k, 1, attente(id)); } }); z += 150;
+  S.g.forEach((g, j) => { for (let i = 0; i < 12; i++) { const id = g.c[i]; P.g[j][i].classList.toggle('vide', id < 0 && ![...provis.values()].some(p => p[0] === j && p[1] === i)); if (id >= 0) { const [x, y] = lieu(j, i); vise(id, x, y, !!g.v[i], z++, j ? M.so : 1, attente(id)); } } });
+  for (const [id, [j, i]] of provis) { const [x, y] = lieu(j, i); vise(id, x, y, true, z++, j ? M.so : 1, attente(id)); }
+  if (S.main >= 0) { const [x, y, s] = lieuMain(S.tour); vise(S.main, x, y, true, 320, s, attente(S.main)); }
+}
+
+/* ---------- boucle d'animation ---------- */
+let avant = performance.now();
+function image(now) {
+  requestAnimationFrame(image);
+  const dt = Math.min(.1, (now - avant) / 1000); avant = now; Ciel.dessine(now / 1000, dt); Fx.dessine(dt);
+  for (const c of cartes) {
+    if (c.cache) continue;
+    if (c.prop) { c.att -= dt; if (c.att <= 0) { const o = c.prop; c.prop = null; pose(c, o); } }
+    if (c.x !== c.tx || c.y !== c.ty || c.vx || c.vy) {
+      const n = Math.max(2, Math.ceil(dt / .006)), h = dt / n, am = 2 * Math.sqrt(c.k) * .84;
+      for (let i = 0; i < n; i++) { c.vx += ((c.tx - c.x) * c.k - c.vx * am) * h; c.vy += ((c.ty - c.y) * c.k - c.vy * am) * h; c.x += c.vx * h; c.y += c.vy * h; }
+      if (Math.abs(c.tx - c.x) + Math.abs(c.ty - c.y) < .3 && Math.abs(c.vx) + Math.abs(c.vy) < 6) { c.x = c.tx; c.y = c.ty; c.vx = c.vy = 0; }
+    }
+    if (c.a !== c.ta) { c.a += Math.sign(c.ta - c.a) * dt * 6.5; if (Math.abs(c.a) > 1 || Math.abs(c.ta - c.a) < .02) c.a = c.ta; }
+    c.s += (c.ts - c.s) * Math.min(1, dt * 11); if (Math.abs(c.ts - c.s) < .002) c.s = c.ts;
+    const inc = cfg.calme ? 0 : Math.max(-11, Math.min(11, c.vx * .011)) + c.tr; c.rz += (inc - c.rz) * Math.min(1, dt * 13); if (Math.abs(c.rz) < .03 && !inc) c.rz = 0;
+    if (c.vole && Math.abs(c.tx - c.x) + Math.abs(c.ty - c.y) < 2 && c.a === c.ta) { c.vole = false; if (!c.prop && prise?.id !== c.id) c.el.style.zIndex = c.z; }
+    const m = Math.cos((1 - c.a) * Math.PI / 2), sx = c.s * Math.max(.02, Math.abs(m)), sy = c.s * (1 + .05 * (1 - Math.abs(m)));
+    const tf = `translate3d(${(c.x - M.cw / 2).toFixed(1)}px,${(c.y - M.ch / 2).toFixed(1)}px,0) rotate(${c.rz.toFixed(2)}deg) scale(${sx.toFixed(3)},${sy.toFixed(3)})`;
+    if (tf !== c.vu) { c.el.style.transform = tf; c.vu = tf; }
+    const face = c.a > 0; if (face !== c.face) { c.face = face; c.r.style.display = face ? '' : 'none'; c.v.style.display = face ? 'none' : ''; }
+  }
+}
+
+/* ---------- déroulement ---------- */
+const sauve = () => { if (J && S && !J.finie) ecris('partie', { S, J }); };
+const profils = () => J.figs.map(f => E.profil(J.niv === 'j' ? J.nj : J.niv, f));
+const avance = j => { const g = S.g[j]; let n = 0; for (let i = 0; i < 12; i++) if (g.c[i] < 0 || g.v[i]) n++; return n / 12; };
+function consigne(t) { const e = $('#consigne'); if (e.textContent !== t) e.innerHTML = `<span>${t}</span>`; }
+function majTable() {
+  if (!S || !J) return; const a = S.phase === 'init' ? MOI : S.phase === 'fin' || S.phase === 'compte' ? -1 : S.tour, dern = S.fermeur >= 0 && S.phase !== 'compte';
+  Ciel.etat(S.g.map((_, j) => avance(j)), dern, a);
+  plaques.forEach((e, k) => { if (k >= J.figs.length) return; e.classList.toggle('actif', a === k + 1); e.classList.toggle('ferme', S.fermeur === k + 1); });
+  cadre.classList.toggle('actif', a === MOI && !occupe); cadre.classList.toggle('ferme', S.fermeur === MOI);
+  $('#manche').innerHTML = (J.format === 'partie' ? `Manche ${J.manche}` : J.jour ? 'Défi du jour' : 'Manche rapide') + `<b>${dern ? 'Dernier tour' : ''}</b>`;
+  const ph = a === MOI && !occupe ? S.phase : ''; plateau.dataset.phase = ph;
+  P.pile.classList.toggle('appel', ph === 'choix'); P.def.classList.toggle('appel', ph === 'choix' || ph === 'main');
+  const g = S.g[MOI]; cartes.forEach(c => c.el.classList.remove('jouable', 'curseur')); P.g[0].forEach(e => e.classList.remove('curseur'));
+  g.c.forEach((id, i) => { if (id < 0) return; if (libre({ z: 'case', i })) cartes[id].el.classList.add('jouable'); if (i === curseur && ph) cartes[id].el.classList.add('curseur'); });
+  if (ph === 'choix') for (const id of [S.pile.at(-1), S.def.at(-1)]) if (id >= 0) cartes[id].el.classList.add('jouable');
+  consigne(S.phase === 'compte' || S.phase === 'fin' ? '' : a !== MOI ? `${nom(a)} joue…` : occupe ? '' : { init: E.ouvertes(S, MOI) ? 'Retourne une autre carte' : 'Retourne deux de tes cartes', choix: S.fermeur >= 0 ? 'Dernier tour : pioche, ou prends la défausse' : 'Pioche, ou prends la défausse', main: 'Pose-la sur ta grille, ou défausse-la', prise: 'Pose-la sur ta grille', retourne: 'Retourne une de tes cartes cachées' }[S.phase] || '');
+}
+function majBarre() {
+  const L = [['Niveau', J.niv === 'j' ? nomNiv(J.nj) : nomNiv(J.niv)]]; if (J.format === 'partie') { L.push(['Manche', J.manche]); J.scores.forEach((s, j) => L.push([nom(j), Art.num(s), TEINTES[j]])); }
+  $('#compteurs').innerHTML = L.map(([a, b, c]) => `<div><b${c ? ` style="color:${c}"` : ''}>${b}</b><span>${a}</span></div>`).join('');
+  plaques.forEach((e, k) => { const f = J.figs[k]; if (!f) return; const F = E.FIGURES[f]; e.style.setProperty('--t', TEINTES[k + 1]); e.innerHTML = `<img alt="" src="${Art.portrait(f)}"><b>${F.nom}</b><span>${F.trait}</span>`; e.title = F.texte; });
+}
+function abandon() { const v = J || lis('partie', {}).J; if (v && !v.finie && v.comptee && v.classe && stats[v.niv]) { stats[v.niv].serie = 0; ecris('stats', stats); } }
+function nouvelle({ format = cfg.format, niv = cfg.niveau, figs = cfg.figs, jour = null, seed = null, rejoue = false } = {}) {
+  ferme(); $('#accueil').classList.add('parti'); let nj = null; if (!rejoue) abandon();
+  if (jour) { seed = E.jourHash('occultation ' + jour); const r = E.rng(seed), F = Object.keys(E.FIGURES); figs = []; while (figs.length < 3) { const f = F[r() * 6 | 0]; if (!figs.includes(f)) figs.push(f); } niv = 'j'; nj = r() < .5 ? 2 : 3; format = 'manche'; }
+  seed ??= Math.random() * 2 ** 31 | 0;
+  J = { format, niv, nj, figs: figs.slice(), jour, seed, manche: 1, scores: Array(figs.length + 1).fill(0), premier: -1, comptee: false, classe: !rejoue, finie: false, colonnes: 0, bilan: null };
+  return manche();
+}
+async function manche() { // distribue la manche J.manche
+  const t = ++tour; ferme(); avis(); occupe = true; prise = null; curseur = -1; provis.clear(); totaux.forEach(e => e.classList.remove('vu')); J.bilan = null;
+  S = E.donne((J.seed + (J.manche - 1) * 7919) | 0, J.figs.length + 1, J.premier); mesure(); majBarre(); majTable();
+  const g0 = S.g.map(g => g.c.slice()), paquet = cartes.map(c => c.id); for (const id of paquet) { if (cartes[id].cache) range(id, ...M.pile, -1); else { cartes[id].prop = null; vise(id, ...M.pile, false, 1); } } Son.recycle();
+  sauve(); await dort(cfg.calme ? 80 : 420); if (t !== tour) return;
+  const ordre = new Map(), dt = cfg.calme ? .01 : .026; let k = 0; for (let i = 0; i < 12; i++) for (let j = 0; j < S.n; j++) ordre.set(g0[j][(i % 4) * 3 + (i / 4 | 0)], ++k * dt); ordre.set(S.def[0], ++k * dt + .1);
+  dispose(id => ordre.get(id) || 0); for (let i = 0; i < k; i += 2) setTimeout(() => t === tour && Son.donne(), (i + 1) * dt * 1000);
+  await dort(k * dt * 1000 + 350); if (t !== tour) return;
+  await departs(t);
+}
+async function departs(t) { // chaque adversaire retourne deux cartes, puis c'est à toi
+  for (let j = 1; j < S.n; j++) { if (E.ouvertes(S, j)) continue; for (const i of E.depart(S, () => E.hasard(S))) E.revele(S, j, i); Son.tourne(); dispose(); await pas(170); if (t !== tour) return; }
+  sauve(); if (S.phase !== 'init') return annonce(t); occupe = false; majTable();
+}
+async function annonce(t) {
+  occupe = true; majTable(); await pas(500); if (t !== tour) return;
+  if (J.premier < 0) avis(S.tour ? `${nom(S.tour)} commence : ses deux cartes font le plus gros total.` : 'Tu commences : tes deux cartes font le plus gros total.'); else avis(S.tour ? `${nom(S.tour)} commence, pour avoir terminé la manche précédente.` : 'Tu commences, pour avoir terminé la manche précédente.');
+  setTimeout(() => t === tour && S.fermeur < 0 && avis(), 3200); await pas(700); if (t === tour) suite(t);
+}
+async function suite(t) { // laisse jouer les adversaires jusqu'à ton tour
+  while (t === tour) {
+    if (S.phase === 'fin') return compteManche(t);
+    if (S.tour === MOI) { occupe = false; sauve(); majTable(); return; }
+    occupe = true; majTable(); const j = S.tour, p = profils()[j - 1]; await pas(280);
+    while (t === tour && S.tour === j && S.phase !== 'fin') { const ev = E.joue(S, E.pense(S, p, () => E.hasard(S))); await montre(ev, t); if (t !== tour) return; sauve(); if (S.tour === j && S.phase !== 'fin') await pas(S.phase === 'retourne' ? 260 : 430); }
+  }
+}
+async function agis(a, { muet = false } = {}) { // ton coup
+  if (occupe || !S || S.tour !== MOI) return false; const ev = E.joue(S, a); if (!ev) { if (!muet) Son.refus(); return false; }
+  if (!J.comptee) { J.comptee = true; if (J.classe) { stats[J.niv][J.format === 'partie' ? 'pj' : 'mj']++; ecris('stats', stats); } }
+  const t = tour, fin = S.phase === 'choix' && S.tour !== MOI || S.phase === 'fin' || ev.some(e => e.e === 'pose' || e.e === 'retourne'); if (fin) occupe = true; sauve(); majTable();
+  await montre(ev, t); if (t !== tour) return true; if (fin) suite(t); else majTable(); return true;
+}
+function revele(i) { // départ
+  if (occupe || !E.revele(S, MOI, i)) return Son.refus(); Son.tourne(); dispose(); sauve(); if (S.phase !== 'init') annonce(tour); else majTable();
+}
+async function montre(ev, t) {
+  for (const e of ev) if (e.e === 'eclipse') e.ids.forEach((id, r) => provis.set(id, [e.j, e.col * 3 + r]));
+  for (const e of ev) {
+    if (e.e === 'melange') { Son.recycle(); dispose(); await pas(300); }
+    else if (e.e === 'pioche') { Son.tire(); dispose(); }
+    else if (e.e === 'prend') { Son.prise(); dispose(); }
+    else if (e.e === 'jette') { Son.pose(); dispose(); }
+    else if (e.e === 'pose') { Son.pose(); if (!e.vu) Son.tourne(); dispose(); majTable(); await pas(330); }
+    else if (e.e === 'retourne') { Son.tourne(); dispose(); majTable(); await pas(330); }
+    else if (e.e === 'eclipse') await eclipse(e, t);
+    else if (e.e === 'ferme') { Son.ferme(); majTable(); avis(e.j ? `${nom(e.j)} a tout retourné. Encore un tour pour les autres.` : 'Tu as tout retourné. Encore un tour pour les autres.'); setTimeout(() => t === tour && S.phase !== 'compte' && avis(), 4200); await pas(1000); }
+    if (t !== tour) return;
+  }
+  majTable();
+}
+async function eclipse(e, t) { // la colonne s'assombrit, sa couronne s'allume, puis elle quitte la grille
+  await dort(130); if (t !== tour) return; const v = val(e.ids[0]), col = Art.LUEUR(v), s = e.j ? M.so : 1, [x, y] = lieu(e.j, e.col * 3 + 1), h = M.ch * s;
+  if (e.j === MOI) { J.colonnes++; stats.colonnes++; ecris('stats', stats); }
+  Son.eclipse(v, e.j === MOI); e.ids.forEach((id, r) => { const c = cartes[id]; c.ts = c.bs * 1.1; c.tr = (r - 1) * 3; c.el.style.zIndex = 420 + r; c.el.style.setProperty('--l', col); c.el.classList.add('eclipsee'); });
+  Fx.onde(x, y, col, h * 1.7); await dort(cfg.calme ? 300 : 260); if (t !== tour) return nettoie(e); Fx.onde(x, y, '#fff3d0', h * 2.4);
+  for (let r = -1; r < 2; r++) Fx.gerbe(x, y + r * h, col, e.j ? 12 : 26, (e.j ? 170 : 330)); await dort(cfg.calme ? 200 : 430); nettoie(e); if (t !== tour) return; dispose(); await pas(260);
+}
+function nettoie(e) { e.ids.forEach(id => { provis.delete(id); cartes[id].el.classList.remove('eclipsee'); }); }
+
+async function compteManche(t) { // tout se retourne, les points se comptent
+  occupe = true; majTable(); await pas(420); if (t !== tour) return; const b = E.bilan(S), M1 = J.format === 'manche';
+  for (const e of b.ev) if (e.e === 'eclipse') e.ids.forEach((id, r) => provis.set(id, [e.j, e.col * 3 + r]));
+  const ord = new Map(); b.ev.filter(e => e.e === 'retourne').forEach((e, k) => ord.set(e.c, .001 + k * .06)); dispose(id => ord.get(id) || 0); for (let k = 0; k < ord.size; k++) setTimeout(() => t === tour && Son.tourne(), k * 60);
+  J.scores = J.scores.map((s, j) => s + b.points[j]); J.premier = b.fermeur; J.bilan = { brut: b.brut, points: b.points, double: b.double, fermeur: b.fermeur };
+  const min = Math.min(...J.scores), fini = M1 || Math.max(...J.scores) >= 100, gagne = J.scores[MOI] === min, avantA = acquis();
+  J.bilan.fini = fini; J.bilan.gagne = gagne; stats.manches++; if (stats.basse === null || b.points[MOI] < stats.basse) stats.basse = b.points[MOI]; if (b.fermeur === MOI) { stats.fermees++; if (b.double) stats.doubles++; }
+  if (fini) {
+    if (J.classe) { const R = stats[J.niv]; if (gagne) { R[M1 ? 'mg' : 'pg']++; R.serie++; R.meilleure = Math.max(R.meilleure, R.serie); } else R.serie = 0; }
+    if (J.jour && gagne) { const o = stats.jours[J.jour] || {}; stats.jours[J.jour] = { s: Math.min(b.points[MOI], o.s ?? 1e9), jj: o.jj || J.jour === jourStr() }; }
+    J.finie = true; try { localStorage.removeItem('occultation.partie'); } catch { }
+  }
+  ecris('stats', stats); J.bilan.gains = acquis().filter(k => !avantA.includes(k)); sauve();
+  await dort(ord.size * 60 + 450); if (t !== tour) return;
+  for (const e of b.ev) if (e.e === 'eclipse') { await eclipse(e, t); if (t !== tour) return; }
+  dispose(); for (let j = 0; j < S.n; j++) { const e = totaux[j]; e.innerHTML = Art.num(b.brut[j]) + (b.double && j === b.fermeur ? '<small>× 2</small>' : ''); e.style.setProperty('--t', TEINTES[j]); e.classList.add('vu'); Son.compte(j); await pas(230); if (t !== tour) return; }
+  majTable(); majBarre(); await pas(700); if (t !== tour) return;
+  if (fini && gagne) { Son.victoire(); Ciel.eclair(); for (let i = 0; i < 12; i++) setTimeout(() => { if (t !== tour) return; const x = M.W * (.12 + Math.random() * .76), y = M.H * (.12 + Math.random() * .6), c = TEINTES[i % 4]; Fx.gerbe(x, y, c, 30, 380); Fx.onde(x, y, c, 150); }, i * 210); await dort(cfg.calme ? 300 : 2100); } else { if (fini) Son.defaite(); await dort(900); }
+  if (t === tour) panneau('compte');
+}
+const continuer = () => { if (!J) return; if (J.finie) return nouvelle({ format: J.format, niv: J.niv === 'j' ? cfg.niveau : J.niv, figs: J.niv === 'j' ? cfg.figs : J.figs }); J.manche++; manche(); };
+const rejouer = () => nouvelle({ format: J.format, niv: J.niv, figs: J.figs, seed: J.seed, jour: J.jour, rejoue: true });
+
+/* ---------- souris ---------- */
+const dans = (x, y, [cx, cy], w = M.cw, h = M.ch) => Math.abs(x - cx) <= w / 2 + 4 && Math.abs(y - cy) <= h / 2 + 4;
+function zone(x, y) {
+  if (S.main >= 0 && S.tour === MOI && dans(x, y, M.main)) return { z: 'main' }; if (dans(x, y, M.pile)) return { z: 'pile' }; if (dans(x, y, M.def)) return { z: 'def' };
+  for (let i = 0; i < 12; i++) if (dans(x, y, lieu(0, i))) return { z: 'case', i }; return null;
+}
+function libre(q) { // ce geste a-t-il un sens maintenant ?
+  if (!q || !S || occupe || S.phase === 'fin' || S.phase === 'compte') return false; const g = S.g[MOI], ici = q.z === 'case' && g.c[q.i] >= 0;
+  if (S.phase === 'init') return ici && !g.v[q.i]; if (S.tour !== MOI) return false;
+  if (q.z === 'pile') return S.phase === 'choix'; if (q.z === 'def') return S.phase === 'choix' || S.phase === 'main'; if (q.z === 'main') return true;
+  return ici && (S.phase === 'main' || S.phase === 'prise' || S.phase === 'retourne' && !g.v[q.i]);
+}
+function geste(q) {
+  if (!q || q.z === 'main') return; if (!libre(q)) { if (!occupe && S?.phase !== 'compte') Son.refus(); return; }
+  if (S.phase === 'init') return revele(q.i); if (q.z === 'pile') return agis({ t: 'pioche' }); if (q.z === 'def') return agis({ t: S.phase === 'choix' ? 'prend' : 'jette' });
+  agis({ t: S.phase === 'retourne' ? 'retourne' : 'pose', i: q.i });
+}
+function leve(q) { // la carte sous la souris se soulève
+  const k = q && libre(q) ? (q.z === 'case' ? S.g[MOI].c[q.i] : q.z === 'pile' ? S.pile.at(-1) : q.z === 'def' ? S.def.at(-1) : S.main) : null;
+  if (k === survol) return; for (const [id, u] of [[survol, 0], [k, 1]]) if (id !== null && id !== undefined && id >= 0) { const c = cartes[id]; if (!c.prop) c.ts = c.bs * (u ? 1.035 : 1); c.el.classList.toggle('survol', !!u); }
+  survol = k; plateau.style.cursor = k !== null && k !== undefined ? 'pointer' : '';
+}
+plateau.addEventListener('pointerdown', e => {
+  if (e.button || !S || !J || occupe) return; Son.init(); curseur = -1; const q = zone(e.clientX, e.clientY); if (!q) return;
+  prise = { q, x: e.clientX, y: e.clientY, pid: e.pointerId, id: -1 }; try { plateau.setPointerCapture(e.pointerId); } catch { }
+});
+plateau.addEventListener('pointermove', e => {
+  if (!S || !J) return; if (!prise) return leve(zone(e.clientX, e.clientY)); if (e.pointerId !== prise.pid) return;
+  if (prise.id < 0) { // glisser depuis la pioche, la défausse ou la main
+    if (Math.hypot(e.clientX - prise.x, e.clientY - prise.y) < 7 || prise.mort) return; const z = prise.q.z;
+    if (z === 'case' || !libre(prise.q) || z === 'def' && S.phase === 'main') return prise.mort = true;
+    if (z !== 'main') agis({ t: z === 'pile' ? 'pioche' : 'prend' }); prise.id = S.main; if (prise.id < 0) return prise.mort = true; leve(null); cartes[prise.id].el.classList.add('tenue');
+  }
+  const c = cartes[prise.id]; c.prop = null; c.k = 1400; c.tx = e.clientX; c.ty = e.clientY; c.ts = 1.05; c.el.style.zIndex = 600;
+  const q = zone(e.clientX, e.clientY), b = q && q.z !== 'main' && q.z !== 'pile' && libre(q) ? (q.z === 'def' ? P.def : cartes[S.g[MOI].c[q.i]].el) : null;
+  if (b !== prise.b) { prise.b?.classList.remove('cible'); b?.classList.add('cible'); prise.b = b; }
+});
+function lache(e, annule) {
+  if (!prise || e.pointerId !== prise.pid) return; const p = prise; prise = null; p.b?.classList.remove('cible');
+  if (p.id < 0) { if (!annule && !p.mort) geste(p.q); return; }
+  cartes[p.id].el.classList.remove('tenue'); const q = annule ? null : zone(e.clientX, e.clientY);
+  if (q && (q.z === 'case' || q.z === 'def') && libre(q) && S.main === p.id) geste(q); else { dispose(); Son.pose(); }
+}
+plateau.addEventListener('pointerup', e => lache(e)); plateau.addEventListener('pointercancel', e => lache(e, true)); plateau.addEventListener('pointerleave', () => !prise && leve(null));
+
+const dlg = $('#dlg'), feuille = $('#feuille'), nb = n => n.toLocaleString('fr-FR').replace('-', '−'), pris = v => `aria-pressed="${!!v}"`;
+function ferme() { if (dlg.open) dlg.close(); }
+function avis(txt, act = []) {
+  const e = $('#avis'); if (!txt) { e.classList.remove('vu'); return; }
+  e.replaceChildren(Object.assign(document.createElement('span'), { textContent: txt }));
+  for (const [t, f, leger] of act) { const b = document.createElement('button'); b.className = 'btn' + (leger ? ' leger' : ''); b.textContent = t; b.onclick = f; e.append(b); }
+  e.classList.add('vu');
+}
+function lune(d) { // phase réelle de la lune, dans le calendrier
+  const p = ((d - Date.UTC(2000, 0, 6, 18, 14)) / 864e5 % 29.530588 + 29.530588) % 29.530588 / 29.530588, k = Math.cos(p * 2 * Math.PI), a = (Math.abs(k) * 9).toFixed(1);
+  return `<svg viewBox="-11 -11 22 22" aria-hidden="true"><circle r="9.500" fill="#1d2b52"/><path d="M0 -9A9 9 0 0 1 0 9A${a} 9 0 0 ${k > 0 ? 0 : 1} 0 -9Z" fill="#f6dfa2" ${p > .5 ? 'transform="scale(-1 1)"' : ''}/></svg>`;
+}
+const MOIS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
+const vignettes = {};
+function vignette(k) { const [t, id] = k.split(':'); if (t === 'dos') return Art.back(id); if (!vignettes[id]) { const c = document.createElement('canvas'); c.width = 240; c.height = 160; Ciel.peins(c.getContext('2d'), 240, 160, id); vignettes[id] = c.toDataURL(); } return vignettes[id]; }
+const vign = k => `<span class="vign" style="background-image:url(&quot;${vignette(k)}&quot;)"></span>`;
+const nomDe = k => { const [t, id] = k.split(':'); return t === 'dos' ? 'le dos « ' + DOS[id][0] + ' »' : 'le ciel « ' + CIELS[id].nom + ' »'; };
+const TEXTE = { 1: 'Des adversaires étourdis.', 2: 'Ils jouent correctement.', 3: 'Ils comptent les cartes.', 4: 'Presque aucune erreur.' };
+const enCours = () => { const v = J || lis('partie', {}).J; return v && !v.finie && v.comptee && v.classe; };
+const V = {
+  nouvelle: () => `<h2>Nouvelle partie</h2>
+    <div class="seg" style="width:max-content">${[['manche', 'Manche rapide'], ['partie', 'Partie en 100 points']].map(([k, n]) => `<button data-cfg="format:${k}" ${pris(cfg.format === k)}>${n}</button>`).join('')}</div>
+    <p class="note" style="margin-top:9px">${cfg.format === 'manche' ? 'Une seule manche. Le plus petit total gagne.' : 'Les manches s’enchaînent jusqu’à ce qu’un joueur atteigne 100 points. Le plus petit total gagne.'}</p>
+    <div class="tete"><h3>Niveau</h3></div><div class="niveaux">${[1, 2, 3, 4].map(k => `<button class="option" data-cfg="niveau:${k}" ${pris(cfg.niveau === k)}><b>${nomNiv(k)}</b>${TEXTE[k]}</button>`).join('')}</div>
+    <div class="tete"><h3>Adversaires, de un à trois</h3><button class="btn" data-do="hasard">Au hasard</button></div>
+    <div class="figures">${Object.entries(E.FIGURES).map(([k, f]) => `<button data-fig="${k}" ${pris(cfg.figs.includes(k))} title="${f.texte}"><img alt="" src="${Art.portrait(k)}"><b>${f.nom}</b>${f.trait}</button>`).join('')}</div>
+    <p class="note" style="margin-top:10px;min-height:3em">${cfg.figs.map(f => `${E.FIGURES[f].nom} : ${E.FIGURES[f].texte.charAt(0).toLowerCase() + E.FIGURES[f].texte.slice(1)}`).join(' ')}</p>
+    ${enCours() ? '<p class="note">La partie en cours sera abandonnée et sa série de victoires repartira de zéro.</p>' : ''}
+    <div class="pied"><button class="btn plein" data-do="distribue">Distribuer</button></div>`,
+  jour: ({ y, m } = {}) => {
+    const a = new Date(), t = jourStr(a); y ??= a.getFullYear(); m ??= a.getMonth(); const L = new Date(y, m + 1, 0).getDate(), deb = (new Date(y, m, 1).getDay() + 6) % 7, serie = serieJours(); let c = '';
+    for (let i = 0; i < deb; i++) c += '<span></span>';
+    for (let d = 1; d <= L; d++) { const s = jourStr(new Date(y, m, d)), f = stats.jours[s]; c += `<button data-jour="${s}" class="${s === t ? 'jour ' : ''}${f ? 'fait' : ''}" ${s > t ? 'disabled' : ''} aria-label="${d} ${MOIS[m]}${f ? ', gagné' : ''}" ${f ? `title="Gagné avec ${pts(f.s)}"` : ''}>${lune(new Date(y, m, d, 22))}${d}</button>`; }
+    const pv = new Date(y, m - 1, 1), nx = new Date(y, m + 1, 1), nav = (d, l, x) => `<button class="btn" data-mois="${d.getFullYear()},${d.getMonth()}" ${x ? 'disabled' : ''}>${l}</button>`;
+    return `<h2>Défi du jour</h2><p>Une manche contre trois adversaires, avec les mêmes cartes toute la journée. ${serie ? `Série en cours : ${serie} jour${serie > 1 ? 's' : ''}.` : 'Gagne celui d’aujourd’hui pour commencer une série.'}</p>
+    <div class="ligne" style="border:0"><div>${nav(pv, 'Mois précédent')}</div><b>${MOIS[m]} ${y}</b><div>${nav(nx, 'Mois suivant', nx > a)}</div></div>
+    <div class="mois">${['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'].map(x => `<span class="note">${x}</span>`).join('')}${c}</div>
+    <div class="pied"><button class="btn plein" data-jour="${t}">Jouer le défi d’aujourd’hui</button></div>`;
+  },
+  stats: () => {
+    const T = r => jouees(r) ? Math.round(gagnees(r) / jouees(r) * 100) + ' %' : '–', L = [['Manches rapides jouées', r => nb(r.mj)], ['Manches rapides gagnées', r => nb(r.mg)], ['Parties en 100 points jouées', r => nb(r.pj)], ['Parties en 100 points gagnées', r => nb(r.pg)], ['Taux de victoire', T], ['Série en cours', r => r.serie], ['Meilleure série', r => r.meilleure]];
+    return `<h2>Statistiques</h2><table><thead><tr><th></th>${LIGNES.map(k => `<th>${nomNiv(k)}</th>`).join('')}</tr></thead><tbody>${L.map(([t, f]) => `<tr><th>${t}</th>${LIGNES.map(k => `<td>${f(stats[k])}</td>`).join('')}</tr>`).join('')}</tbody></table>
+    <div class="tuiles"><div><b>${stats.basse === null ? '–' : nb(stats.basse)}</b>meilleure manche, en points</div><div><b>${nb(stats.colonnes)}</b>colonnes éclipsées</div><div><b>${nb(stats.fermees)}</b>manches terminées par toi</div><div><b>${nb(stats.doubles)}</b>fois où tes points ont doublé</div><div><b>${Object.keys(stats.jours).length}</b>défis du jour gagnés</div></div>
+    <p class="note" style="margin-top:16px">Tout est enregistré dans ce navigateur, sur cet ordinateur.</p>`;
+  },
+  collection: () => `<h2>Collection</h2><h3 style="margin-top:0">Dos des cartes</h3><div class="gal">${Object.entries(DOS).map(([k, [n, c, f]]) => `<button data-set="dos:${k}" ${pris(cfg.dos === k)} ${f() ? '' : 'disabled'}>${vign('dos:' + k)}${f() ? n : c}</button>`).join('')}</div>
+    <h3>Ciels</h3><div class="gal ciels">${Object.entries(FONDS).map(([k, [c, f]]) => `<button data-set="ciel:${k}" ${pris(cfg.ciel === k)} ${f() ? '' : 'disabled'}>${vign('ciel:' + k)}${f() ? CIELS[k].nom : c}</button>`).join('')}</div><p class="note" style="margin-top:16px">Chaque ciel a sa musique. Toutes s’écoutent dès maintenant dans les réglages.</p>`,
+  reglages: () => `<h2>Réglages</h2><label class="ligne">Effets sonores<input type="range" min="0" max="100" value="${cfg.sons}" data-reg="sons"></label><label class="ligne">Musique<input type="range" min="0" max="100" value="${cfg.musique}" data-reg="musique"></label>
+    <div class="morceaux" role="group" aria-label="Morceau">${[['tapis', 'Selon le ciel'], ...Object.entries(PIECES).filter(([, p]) => !p.reprise).map(([k, p]) => [k, p.nom])].map(([k, n]) => `<button data-morceau="${k}" ${pris(cfg.morceau === k)}>${n}</button>`).join('')}</div>
+    <p class="note">Reprises de Syzygie</p><div class="morceaux" style="margin-top:6px" role="group" aria-label="Morceaux de Syzygie">${Object.entries(PIECES).filter(([, p]) => p.reprise).map(([k, p]) => `<button data-morceau="${k}" ${pris(cfg.morceau === k)}>${p.nom}</button>`).join('')}</div>
+    <div class="ligne"><span>Vitesse des adversaires</span><div class="seg">${[[0, 'Posée'], [1, 'Vive'], [2, 'Très vive']].map(([k, n]) => `<button data-cfg="vitesse:${k}" ${pris(cfg.vitesse === k)}>${n}</button>`).join('')}</div></div>
+    <label class="ligne"><span>Effets visuels réduits<br><span class="note">Coupe les étoiles filantes et les ondes, allège les gerbes.</span></span><input type="checkbox" data-reg="calme" ${cfg.calme ? 'checked' : ''}></label>`,
+  regles: () => `<h2>Comment jouer</h2><p>Tu as douze cartes, en quatre colonnes de trois, faces cachées. Le but est d’avoir le plus petit total quand la manche s’arrête. Les cartes vont de −2 à 12.</p>
+    <h3>À ton tour</h3><p>Prends la carte du dessus de la pioche, ou celle de la défausse.</p><p style="margin-top:7px">Une carte de la pioche se pose à la place d’une des tiennes, cachée ou non. Tu peux aussi la défausser : dans ce cas, tu retournes une de tes cartes cachées. Une carte prise dans la défausse doit être posée.</p>
+    <h3>Éclipser une colonne</h3><p>Trois cartes identiques dans une colonne s’alignent et quittent ta grille : elles ne comptent plus. Même une colonne de −2 disparaît.</p>
+    <h3>Fin de la manche</h3><p>Dès qu’un joueur n’a plus de carte cachée, les autres jouent un dernier tour. Tout se retourne, puis on compte. Si celui qui a terminé n’a pas, à lui seul, le plus petit total, ses points sont doublés.</p>
+    <h3>Le ciel</h3><p>Chaque joueur a son astre, qui fait le tour du soleil au rythme de ses cartes découvertes. La lune avance avec le joueur le plus proche de finir. L’éclipse totale annonce le dernier tour.</p>
+    <h3>Commandes</h3><p>Clique, ou fais glisser la carte où tu veux.</p><div class="touches" style="margin-top:8px"><span><kbd>P</kbd> piocher</span><span><kbd>D</kbd> défausse</span><span><kbd>←</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>→</kbd> choisir une carte</span><span><kbd>Entrée</kbd> poser ou retourner</span><span><kbd>N</kbd> nouvelle partie</span><span><kbd>M</kbd> couper le son</span></div>`,
+  compte: () => {
+    const b = J.bilan, P2 = J.format === 'partie', tot = P2 ? J.scores : b.points, ord = tot.map((_, j) => j).sort((x, y) => tot[x] - tot[y] || x - y), min = Math.min(...tot), prem = tot.map((x, j) => x === min ? j : -1).filter(j => j >= 0);
+    const titre = b.fini ? b.gagne ? prem.length > 1 ? 'Victoire partagée' : J.jour ? 'Défi du jour gagné' : 'Tu gagnes' : `${nom(prem[0])} gagne` : `Fin de la manche ${J.manche}`;
+    const dbl = b.double ? `<p>${b.fermeur ? `${nom(b.fermeur)} a terminé sans avoir, à lui seul, le plus petit total : ses points sont doublés.`.replace('à lui seul', /^L’Imp|^La /.test(nom(b.fermeur)) ? 'à elle seule' : 'à lui seul') : 'Tu as terminé sans avoir, à toi seul, le plus petit total : tes points sont doublés.'}</p>` : '';
+    return `<h2>${titre}</h2>${dbl}<table class="compte" style="margin-top:12px"><thead><tr><th></th><th>${P2 ? 'Cette manche' : 'Points'}</th>${P2 ? '<th>Total</th>' : ''}</tr></thead><tbody>${ord.map(j => `<tr class="${tot[j] === min ? 'mene' : ''}"><th><span class="qui">${j ? `<img alt="" src="${Art.portrait(J.figs[j - 1])}">` : '<i></i>'}${nom(j)}</span></th><td>${b.double && j === b.fermeur ? `<span class="dbl">${Art.num(b.brut[j])} × 2 =</span> ` : ''}${Art.num(b.points[j])}</td>${P2 ? `<td>${Art.num(J.scores[j])}</td>` : ''}</tr>`).join('')}</tbody></table>
+    ${(b.gains || []).map(k => `<div class="gain">${vign(k)}<span style="flex:1">Tu débloques ${nomDe(k)}.</span><button class="btn plein" style="font-size:16px;padding:8px 16px" data-set="${k}">Utiliser</button></div>`).join('')}
+    <div class="pied">${b.fini ? `<button class="btn plein" data-do="continuer">Nouvelle partie</button><button class="btn filet" data-do="nouvelle">Changer d’adversaires</button><button class="btn filet" data-do="rejouer">Rejouer ces cartes</button>` : '<button class="btn plein" data-do="continuer">Manche suivante</button>'}<button class="btn" data-do="table">Voir la table</button></div>`;
+  },
+};
+let vue = null;
+function panneau(k, arg) { const haut = vue === k && dlg.open ? feuille.scrollTop : 0; vue = k; feuille.innerHTML = `<button class="btn fermer" data-do="fermer" aria-label="Fermer"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>` + V[k](arg); if (!dlg.open) dlg.showModal(); feuille.querySelector('.pied .plein')?.focus({ preventScroll: true }); feuille.scrollTop = haut; }
+// Une manche terminée garde toujours un chemin vers la suite, même panneau fermé.
+dlg.addEventListener('close', () => { if (J?.bilan && S?.phase === 'compte' && !occupeDistribution()) avis(J.finie ? 'La partie est terminée.' : `Manche ${J.manche} terminée.`, [[J.finie ? 'Nouvelle partie' : 'Manche suivante', continuer], ['Voir les points', () => { avis(); panneau('compte'); }, 1]]); });
+const occupeDistribution = () => !totaux[0].classList.contains('vu');
+const FAIRE = {
+  nouvelle: () => panneau('nouvelle'), jour: () => panneau('jour'), stats: () => panneau('stats'), collection: () => panneau('collection'), reglages: () => panneau('reglages'), regles: () => panneau('regles'),
+  fermer: ferme, table: ferme, distribue: () => nouvelle(), continuer, rejouer, reprendre,
+  hasard: () => { const F = Object.keys(E.FIGURES).sort(() => Math.random() - .5); cfg.figs = F.slice(0, Math.max(1, cfg.figs.length)); ecris('cfg', cfg); panneau('nouvelle'); },
+};
+document.addEventListener('click', e => {
+  if (e.target === dlg) return ferme();
+  const b = e.target.closest('button'); if (!b || b.disabled) return; Son.init(); const d = b.dataset;
+  if (d.do) { FAIRE[d.do](); if (e.detail) b.blur(); }
+  else if (d.jour) nouvelle({ jour: d.jour });
+  else if (d.mois) { const [y, m] = d.mois.split(',').map(Number); panneau('jour', { y, m }); }
+  else if (d.fig) { const F = cfg.figs, i = F.indexOf(d.fig); if (i >= 0) { if (F.length === 1) return Son.refus(); F.splice(i, 1); } else { if (F.length === 3) F.shift(); F.push(d.fig); } ecris('cfg', cfg); Son.pose(); panneau('nouvelle'); }
+  else if (d.cfg) { const [k, v] = d.cfg.split(':'); cfg[k] = k === 'format' ? v : +v; ecris('cfg', cfg); Son.pose(); panneau(vue); }
+  else if (d.morceau) { cfg.morceau = d.morceau; ecris('cfg', cfg); $$('[data-morceau]').forEach(x => x.setAttribute('aria-pressed', x === b)); Son.morceau(true); }
+  else if (d.set) { const [k, v] = d.set.split(':'); cfg[k] = v; ecris('cfg', cfg); if (k === 'ciel') { Ciel.taille(); Son.morceau(); } else { delete faces.dos; habille(); } Son.pose(); if (vue === 'collection') panneau('collection'); else { b.textContent = 'Choisi'; b.disabled = true; } }
+});
+document.addEventListener('input', e => { const k = e.target.dataset.reg; if (!k) return; cfg[k] = e.target.type === 'checkbox' ? e.target.checked : +e.target.value; cfg.muet = null; ecris('cfg', cfg); Son.volumes(); });
+document.addEventListener('change', e => { if (e.target.dataset.reg === 'sons') Son.pose(); });
+document.addEventListener('keydown', e => {
+  if (dlg.open || !$('#accueil').classList.contains('parti') || !J || !S || e.altKey || e.ctrlKey || e.metaKey) return; const k = e.key.toLowerCase(), bouton = document.activeElement?.closest('button');
+  const fl = { arrowleft: -3, arrowright: 3, arrowup: -1, arrowdown: 1 }[k];
+  if (fl) { e.preventDefault(); const g = S.g[MOI]; let i = curseur < 0 ? (fl > 0 ? -fl : 12) : curseur; for (let n = 0; n < 12; n++) { if (Math.abs(fl) === 1) i = curseur < 0 && !n ? 0 : (i / 3 | 0) * 3 + ((i % 3) + fl + 3) % 3; else i = (i + fl + 12) % 12; if (g.c[i] >= 0) break; if (Math.abs(fl) === 1) i = (i + 3) % 12; } if (g.c[i] >= 0) curseur = i; majTable(); }
+  else if (k === 'enter' || k === ' ') { if (bouton) return; e.preventDefault(); Son.init(); if (curseur >= 0 && !e.repeat) geste({ z: 'case', i: curseur }); }
+  else if (e.repeat) return;
+  else if (k === 'p') { Son.init(); geste({ z: 'pile' }); } else if (k === 'd') { Son.init(); geste({ z: 'def' }); }
+  else if (k === 'n') { e.preventDefault(); panneau('nouvelle'); }
+  else if (k === 'm') { if (cfg.muet) { [cfg.sons, cfg.musique] = cfg.muet; cfg.muet = null; } else { cfg.muet = [cfg.sons, cfg.musique]; cfg.sons = cfg.musique = 0; } ecris('cfg', cfg); Son.volumes(); avis(cfg.muet ? 'Son coupé' : 'Son rétabli'); setTimeout(() => S.phase !== 'compte' && avis(), 1400); }
+});
+document.addEventListener('visibilitychange', () => { Son.dort(document.hidden); if (document.hidden) sauve(); });
+addEventListener('pagehide', sauve);
+addEventListener('resize', () => { mesure(); Ciel.taille(); Fx.taille(); if (S) dispose(); clearTimeout(retaille); retaille = setTimeout(habille, 250); });
+document.addEventListener('contextmenu', e => { if (e.target.closest('#plateau')) e.preventDefault(); });
+
+function reprendre() {
+  const p = lis('partie', {}); if (!p.S) return; $('#accueil').classList.add('parti'); S = p.S; J = p.J; const t = ++tour; mesure(); majBarre(); occupe = true; dispose(() => .05 + Math.random() * .4); majTable(); Son.recycle();
+  setTimeout(() => { if (t !== tour) return; if (S.phase === 'compte') { const b = J.bilan; totaux.forEach((e, j) => { if (j >= S.n) return; e.innerHTML = Art.num(b.brut[j]) + (b.double && j === b.fermeur ? '<small>× 2</small>' : ''); e.style.setProperty('--t', TEINTES[j]); e.classList.add('vu'); }); return panneau('compte'); }
+    if (S.phase === 'init') return departs(t); suite(t); }, 900);
+}
+(function debut() {
+  mesure(); Ciel.taille(); Fx.taille(); for (const c of cartes) range(c.id, M.pile[0], -M.ch, -1); habille();
+  $('#embleme').innerHTML = `<svg viewBox="-60 -60 120 120"><defs><radialGradient id="eg"><stop offset=".45" stop-color="#ffe6a8" stop-opacity=".75"/><stop offset="1" stop-color="#ffc765" stop-opacity="0"/></radialGradient><clipPath id="ec"><circle r="28.500"/></clipPath></defs><circle r="58" fill="url(#eg)"/><path d="${Art.rays(32, 30, 52, .05)}" fill="#e6bd68"/><path d="${Art.rays(16, 30, 41, .09, Math.PI / 16)}" fill="#fff0cf"/><circle r="28" fill="#ffdf94"/><g clip-path="url(#ec)"><circle class="lune" r="27.500" fill="#0b1228"/></g></svg>`;
+  const p = lis('partie', {}); if (p.S && p.J && !p.J.finie) $('#reprise').innerHTML = '<button class="btn plein" data-do="reprendre">Reprendre la partie</button>';
+  requestAnimationFrame(image);
+})();
+</script></body></html>

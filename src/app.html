@@ -1,0 +1,21 @@
+<canvas id="ciel" aria-hidden="true"></canvas>
+<main id="plateau" aria-label="Table de jeu"></main>
+<div id="consigne" role="status"></div><div id="manche"></div>
+<canvas id="fx" aria-hidden="true"></canvas>
+<header>
+  <div class="groupe"><span class="marque">OCCULTATION</span>
+    <button class="btn" data-do="nouvelle" title="Nouvelle partie (N)"><svg viewBox="0 0 24 24"><rect x="4" y="6" width="11" height="15" rx="2"/><path d="M8 6V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-4"/></svg><span>Nouvelle partie</span></button>
+    <button class="btn" data-do="jour" title="Défi du jour"><svg viewBox="0 0 24 24"><path d="M20 14.500A8.500 8.500 0 1 1 9.500 4a6.800 6.800 0 0 0 10.500 10.500z"/></svg><span>Défi du jour</span></button></div>
+  <div class="compteurs" id="compteurs"></div>
+  <div class="groupe">
+    <button class="btn" data-do="regles" title="Comment jouer" aria-label="Comment jouer"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.500 9.500a2.500 2.500 0 1 1 3.600 2.300c-.8.400-1.100.9-1.100 1.700M12 16.800v.1"/></svg></button>
+    <button class="btn" data-do="collection" title="Collection" aria-label="Collection"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="12" cy="12" r="4"/></svg></button>
+    <button class="btn" data-do="stats" title="Statistiques" aria-label="Statistiques"><svg viewBox="0 0 24 24"><path d="M5 20v-7M12 20V4M19 20v-11"/></svg></button>
+    <button class="btn" data-do="reglages" title="Réglages" aria-label="Réglages"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button></div>
+</header>
+<div id="avis" role="status"></div>
+<section id="accueil"><div id="embleme" aria-hidden="true"></div><h1>OCCULTATION</h1><p>Douze cartes cachées, des astres à échanger, et trois semblables qui s’alignent pour disparaître. Le plus petit total l’emporte.</p>
+  <div class="rangee" id="reprise"></div>
+  <div class="rangee"><button class="btn plein" data-do="nouvelle">Nouvelle partie</button><button class="btn filet" data-do="jour">Défi du jour</button></div>
+  <div class="rangee"><button class="btn" data-do="regles">Comment jouer</button><button class="btn" data-do="reglages">Réglages</button></div></section>
+<dialog id="dlg"><div class="feuille" id="feuille"></div></dialog>

@@ -1,0 +1,14 @@
+// États au choix en dernier argument. Contrôle de la musique : partitions, puis rendu hors ligne mesuré. node test/musique.js navigateur port dossier pièces (ex. encre,aube)
+const {ouvre,sl}=require('./pilote');const [,,nav,port,SP,choix,etats='début,milieu,fin,tendu']=process.argv;
+(async()=>{const A=await ouvre(nav,port,SP,115000),{js}=A;let ko=0;
+const part=await js(`const R=[];for(const [k,P] of Object.entries(PIECES))for(const s of 'AB'){const {acc,mel}=P[s];if(acc.length!==mel.length)R.push(k+s+' mesures '+acc.length+'/'+mel.length);
+ PIECES;mel.forEach((b,i)=>{const cl=acc[i].map(m=>m%12);for(const n of b){if(n.t+n.d>P.temps+.01)R.push(k+s+(i+1)+' trop longue');if((n.t===0||n.d>=2)&&!cl.includes(n.m%12))R.push(k+s+(i+1)+' note tenue hors accord '+n.m);if(n.d>=1&&acc[i].slice(1).some(m=>(n.m-m+120)%12===1))R.push(k+s+(i+1)+' frottement '+n.m)}})}return R`);
+console.log('partitions',part.length?part:'ok');
+await js(`window.mesureM=async(id,e,T=60,garde)=>{window.__an=null;const o=new OfflineAudioContext(2,44100*T,44100),z=Musique(o,o.destination,()=>e),t0=performance.now();z.lance(id,{theme:'A'});z.programme(T);const prep=performance.now()-t0,b=await o.startRendering(),l=b.getChannelData(0),r=b.getChannelData(1);
+ let pic=0,saut=0,ou=0,sl=0,sr=0,nan=0;const pas=[],F=44100*5;for(let i=0;i<l.length;i+=F){let s=0;for(let j=i;j<i+F&&j<l.length;j++){s+=l[j]*l[j]+r[j]*r[j]}pas.push(Math.round(10*Math.log10(s/F/2+1e-12)))}
+ for(let i=1;i<l.length;i++){if(l[i]!==l[i])nan++;pic=Math.max(pic,Math.abs(l[i]),Math.abs(r[i]));{const q=Math.abs(l[i]-l[i-1]);if(q>saut){saut=q;ou=i/44100}};sl+=l[i]**2;sr+=r[i]**2}
+ const n=1<<16,re=new Float64Array(n),im=new Float64Array(n),ba=[0,0,0,0,0],G=PIECES[id];const cls=new Set([...G.A.acc,...G.B.acc].flat().map(m=>m%12));let dans=0,tot=0;
+ for(let q=0;q<30;q++){const a=44100*2+q*(l.length-44100*2-n)/30|0;for(let i=0;i<n;i++){re[i]=(l[a+i]+r[a+i])*(.5-.5*Math.cos(6.2832*i/n));im[i]=0}fft(re,im);for(let k=20;k<n/2;k++){const f=k*44100/n,p=re[k]**2+im[k]**2;ba[f<150?0:f<500?1:f<1500?2:f<5000?3:4]+=p;if(f>150&&f<2500){tot+=p;const m=69+12*Math.log2(f/440);if(cls.has(((Math.round(m)%12)+12)%12))dans+=p}}}
+ const S=ba.reduce((a,b)=>a+b);return {rms:+(10*Math.log10((sl+sr)/2/l.length)).toFixed(1),pic:+pic.toFixed(2),saut:+saut.toFixed(3)+' à '+ou.toFixed(2)+'s',gd:+(10*Math.log10(sl/sr)).toFixed(1),nan,bandes:ba.map(v=>Math.round(100*v/S)).join('/'),juste:Math.round(100*dans/tot)+'%',par5s:pas.join(' '),prep:prep|0,rendu:performance.now()-t0|0}};return 1`);
+for(const id of choix.split(','))for(const [n,e] of [['début',{p:0}],['milieu',{p:.5}],['fin',{p:1}],['tendu',{p:.92,tendu:true}]])if(etats.split(',').includes(n))console.log(id.padEnd(7),n.padEnd(7),JSON.stringify(await js(`return mesureM('${id}',${JSON.stringify(e)},${n==='fin'?30:15})`)));
+console.log('erreurs',JSON.stringify(A.errs));await A.fin(0)})();

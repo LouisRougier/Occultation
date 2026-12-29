@@ -1,0 +1,3 @@
+const {ouvre,sl}=require('./pilote');const [,,nav,port,SP]=process.argv;
+(async()=>{const A=await ouvre(nav,port,SP,60000),{js,shot}=A;await A.size(1280,720);await js(`cfg.vitesse=3;cfg.dos='galaxie';habille();nouvelle({seed:11});while(occupe)await new Promise(r=>setTimeout(r,30));revele(0);revele(5)`);await sl(900);
+for(const [k,d] of [['lactee','galaxie'],['polaire','constellation'],['noir','astrolabe'],['sables','oeil']]){await js(`cfg.ciel='${k}';cfg.dos='${d}';delete faces.dos;habille();Ciel.taille()`);if(k==='noir')await js('S.fermeur=1;majTable()');await sl(k==='noir'?2500:900);await shot('c_'+k)}console.log(A.errs);await A.fin(0)})();
